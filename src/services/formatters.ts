@@ -99,18 +99,27 @@ function formatProfileSections(data: DogProfilerData, parts: string[]): void {
 
 // Only "unknown" is omitted, so the model never reads absence of data as a no.
 // Every other value is rendered: dropping "older_children" would hide a
-// child-safety caveat behind what looks like missing data.
-const COMPATIBILITY_LABELS: Record<Compatibility, string | null> = {
+// child-safety caveat behind what looks like missing data. Values without a
+// label here (the API's LLM profiler adds new ones now and then) are shown
+// humanized rather than dropped. The contract test checks these keys.
+export const COMPATIBILITY_LABELS: Readonly<Record<Compatibility, string | null>> = {
   yes: "Yes",
   no: "No",
   older_children: "Older children only",
   selective: "Selective",
+  with_training: "With training",
   unknown: null,
 };
 
 function formatCompatibility(data: DogProfilerData): string[] {
-  const label = (v: Compatibility | null | undefined): string | null =>
-    v ? (COMPATIBILITY_LABELS[v] ?? null) : null;
+  const label = (v: string | null | undefined): string | null => {
+    if (!v) return null;
+    if (Object.hasOwn(COMPATIBILITY_LABELS, v)) {
+      return COMPATIBILITY_LABELS[v as Compatibility];
+    }
+    const text = v.replace(/_/g, " ");
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  };
 
   return (
     [

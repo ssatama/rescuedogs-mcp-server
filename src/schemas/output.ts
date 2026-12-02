@@ -13,11 +13,12 @@ import { z } from "zod";
 
 // Deliberately not an enum. These values come from the API's LLM profiler, and
 // two of them ("older_children", "selective") only turned up after sampling
-// 600 dogs. A strict enum would turn the next unseen value into a protocol
-// error for the whole call rather than one odd field.
+// 600 dogs; "with_training" appeared later, in November 2026. A strict enum
+// would turn the next unseen value into a protocol error for the whole call
+// rather than one odd field.
 const CompatibilitySchema = z
   .string()
-  .describe('Usually "yes", "no", "unknown", "older_children" or "selective"');
+  .describe('Usually "yes", "no", "unknown", "older_children", "selective" or "with_training"');
 
 const ProfileSchema = z
   .object({

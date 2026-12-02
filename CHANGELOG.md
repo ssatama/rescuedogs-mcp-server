@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Dog profiles now show the `"with_training"` compatibility value (e.g.
+  "**Cats:** With training"), which the API started returning in late
+  November 2026. It was previously dropped from the rendered profile, as if
+  there were no data. Compatibility values the server has no label for yet
+  are now shown humanized (e.g. "Supervised only") instead of being dropped.
+
+### Security
+
+- Updated `cross-spawn` to 7.1.2 in the lockfile (GHSA-ghv9-86vm-4v8m, command
+  injection on Windows when spawning batch files). It is a transitive
+  dependency of `@modelcontextprotocol/sdk`, used only by its stdio client,
+  which this server does not use.
+
 ## [3.2.1] - 2026-11-17
 
 Dog photos served as pre-generated WebP variants, and a security update to

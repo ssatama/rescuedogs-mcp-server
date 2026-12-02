@@ -11,17 +11,12 @@
  */
 import { describe, it, expect, beforeAll } from "vitest";
 import { apiClient } from "../../src/services/api-client.js";
+import { COMPATIBILITY_LABELS } from "../../src/services/formatters.js";
 import type { Dog } from "../../src/types.js";
 
 const TIMEOUT = 30_000;
 
-const KNOWN_COMPATIBILITY = [
-  "yes",
-  "no",
-  "unknown",
-  "older_children",
-  "selective",
-];
+const KNOWN_COMPATIBILITY = Object.keys(COMPATIBILITY_LABELS);
 
 describe("live API contract", () => {
   let dogs: Dog[];
@@ -51,9 +46,10 @@ describe("live API contract", () => {
   it(
     "reports only compatibility values the formatter has a label for",
     async () => {
-      // "older_children" and "selective" appear in roughly 1 in 75 dogs, so a
-      // small page can miss them entirely. Sample deep enough that a new value
-      // fails here rather than being silently dropped from the rendered profile.
+      // "older_children" and "selective" appear in roughly 1 in 75 dogs, and
+      // "with_training" (first seen 2026-11-26) in about 1 in 600, so a small
+      // page can miss them entirely. Sample deep enough that a new value fails
+      // here and gets a proper label, rather than the humanized fallback.
       const pages = await Promise.all(
         [0, 100, 200, 300, 400, 500].map((offset) =>
           apiClient.searchDogs({ limit: 100, offset })
