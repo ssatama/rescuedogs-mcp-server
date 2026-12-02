@@ -77,12 +77,14 @@ describe("formatDogMarkdown", () => {
         ...mockDog.dog_profiler_data,
         good_with_children: "older_children",
         good_with_dogs: "selective",
+        good_with_cats: "with_training",
       },
     });
     // Dropping these would make a child-safety caveat indistinguishable from
     // having no data at all.
     expect(result).toContain("**Children:** Older children only");
     expect(result).toContain("**Dogs:** Selective");
+    expect(result).toContain("**Cats:** With training");
   });
 
   it("includes requirements section with formatted enum values", () => {

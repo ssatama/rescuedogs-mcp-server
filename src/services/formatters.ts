@@ -105,6 +105,7 @@ const COMPATIBILITY_LABELS: Record<Compatibility, string | null> = {
   no: "No",
   older_children: "Older children only",
   selective: "Selective",
+  with_training: "With training",
   unknown: null,
 };
 

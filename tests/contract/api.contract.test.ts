@@ -20,6 +20,7 @@ const KNOWN_COMPATIBILITY = [
   "no",
   "unknown",
   "older_children",
+  "with_training",
   "selective",
 ];
 

@@ -17,7 +17,7 @@ import { z } from "zod";
 // error for the whole call rather than one odd field.
 const CompatibilitySchema = z
   .string()
-  .describe('Usually "yes", "no", "unknown", "older_children" or "selective"');
+  .describe('Usually "yes", "no", "unknown", "older_children", "selective" or "with_training"');
 
 const ProfileSchema = z
   .object({
