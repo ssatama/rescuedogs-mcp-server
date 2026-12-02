@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dog profiles now show the `"with_training"` compatibility value (e.g.
   "**Cats:** With training"), which the API started returning in late
   November 2026. It was previously dropped from the rendered profile, as if
-  there were no data.
+  there were no data. Compatibility values the server has no label for yet
+  are now shown humanized (e.g. "Supervised only") instead of being dropped.
 
 ### Security
 
