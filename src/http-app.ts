@@ -232,9 +232,17 @@ const KNOWN_METHODS = new Set([
   "notifications/cancelled",
   "notifications/progress",
   "notifications/roots/list_changed",
+  // 2026-07-28 (stateless) protocol. The SDK rejects these until the server
+  // moves to the v2 SDK; naming them shows which probe a client sent.
+  "server/discover",
+  "subscriptions/listen",
 ]);
 
 const PROTOCOL_VERSION_FORMAT = /^\d{4}-\d{2}-\d{2}$/;
+// Railway's edge request id, also present on its HTTP log lines: lets a
+// rejection be joined to the User-Agent and IP there. Format-checked because
+// a request can carry the header itself when it bypasses the edge.
+const REQUEST_ID_FORMAT = /^[A-Za-z0-9_-]{1,64}$/;
 
 /**
  * Logs every 4xx on POST /mcp - transport rejections, unparseable bodies and
@@ -242,12 +250,13 @@ const PROTOCOL_VERSION_FORMAT = /^\d{4}-\d{2}-\d{2}$/;
  * tool shows up in the logs, not only as a status code in the access logs.
  * Only protocol metadata is recorded, reduced to known values: the
  * protocol-version header if it is date-shaped, whether a session id was sent,
- * and the JSON-RPC method names. Never params.
+ * the JSON-RPC method names and Railway's request id. Never params.
  */
 function logRejectedRequest(req: Request, res: Response): void {
   if (res.statusCode < 400 || res.statusCode >= 500) return;
 
   const version = req.get("mcp-protocol-version");
+  const requestId = req.get("x-railway-request-id");
   const body: unknown = req.body;
   const messages: unknown[] =
     body === undefined ? [] : Array.isArray(body) ? body : [body];
@@ -269,6 +278,8 @@ function logRejectedRequest(req: Request, res: Response): void {
     has_session_id: Boolean(req.get("mcp-session-id")),
     message_count: messages.length,
     methods: messages.slice(0, 5).map(methodOf),
+    request_id:
+      requestId !== undefined && REQUEST_ID_FORMAT.test(requestId) ? requestId : undefined,
   });
 }
 
