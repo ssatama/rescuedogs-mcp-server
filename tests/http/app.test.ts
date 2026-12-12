@@ -395,6 +395,41 @@ describe("client info logging", () => {
     }
   });
 
+  it("names 2026-07-28 probes and keeps Railway's request id", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const status = await rawPost(
+        JSON.stringify({ jsonrpc: "2.0", id: 1, method: "server/discover" }),
+        { "mcp-protocol-version": "2026-07-28", "x-railway-request-id": "oH2h7rYwT2a1PhTrYqdHTg" }
+      );
+      expect(status).toBe(400);
+
+      await vi.waitFor(() => expect(rejectedLines(spy)).toHaveLength(1));
+      expect(rejectedLines(spy)[0]).toMatchObject({
+        protocol_version: "2026-07-28",
+        methods: ["server/discover"],
+        request_id: "oH2h7rYwT2a1PhTrYqdHTg",
+      });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("drops a request id that is not Railway-shaped", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(
+        await rawPost('{"jsonrpc":', { "x-railway-request-id": "user@example.com" })
+      ).toBe(400);
+
+      await vi.waitFor(() => expect(rejectedLines(spy)).toHaveLength(1));
+      expect(rejectedLines(spy)[0]).not.toHaveProperty("request_id");
+      expect(JSON.stringify(rejectedLines(spy)[0])).not.toContain("user@example.com");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("logs bodies rejected before they reach the transport", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
