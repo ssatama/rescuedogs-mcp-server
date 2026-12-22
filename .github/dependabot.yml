@@ -1,9 +1,14 @@
 version: 2
+# Monthly version updates, and none younger than 7 days: compromised releases are
+# usually caught within days. Security updates ignore both, and open as soon as
+# an advisory lands.
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    cooldown:
+      default-days: 7
     groups:
       production-dependencies:
         dependency-type: production
@@ -27,7 +32,9 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    cooldown:
+      default-days: 7
     groups:
       github-actions:
         patterns: ["*"]
