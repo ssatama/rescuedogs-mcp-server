@@ -1,10 +1,10 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { findMatches } from "../services/matching.js";
 import { formatDogsListMarkdown } from "../services/formatters.js";
 import { fetchDogImages, type ImageContent } from "../services/image-service.js";
 import { toPublicDogListItem, toPublicDogSummary } from "../services/projection.js";
 import { MatchPreferencesInputSchema } from "../schemas/index.js";
-import { MatchPreferencesOutputShape } from "../schemas/output.js";
+import { MatchPreferencesOutputSchema } from "../schemas/output.js";
 import {
   ENERGY_PREFERENCE,
   EXPERIENCE_ACCEPTED,
@@ -21,7 +21,7 @@ export function registerMatchPreferencesTool(server: McpServer): void {
       description:
         "Find dogs for an adopter who describes their lifestyle rather than concrete criteria: living situation, activity level and dog experience, optionally children, other dogs, cats and the country they live in. Children, pets, country and experience are strict: only dogs recorded as suitable are returned, with a match_note on a qualified yes such as older children only, and owners also see dogs that need less experience than they have. Energy and an apartment home are preferences: the best matches come first, then the closest others and dogs whose energy level isn't known, each with match_notes on what differs. Returns up to 20 dogs (default 5) with no pagination. To page through results or set exact filters, use rescuedogs_search_dogs.",
       inputSchema: MatchPreferencesInputSchema,
-      outputSchema: MatchPreferencesOutputShape,
+      outputSchema: MatchPreferencesOutputSchema,
       annotations: {
         title: "Match dogs to lifestyle",
         readOnlyHint: true,

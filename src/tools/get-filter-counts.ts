@@ -1,9 +1,9 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { getFilterCounts } from "../services/filter-counts.js";
 import { formatFilterCountsMarkdown } from "../services/formatters.js";
 import { resolveBreed } from "../services/breed-resolver.js";
 import { GetFilterCountsInputSchema } from "../schemas/index.js";
-import { GetFilterCountsOutputShape } from "../schemas/output.js";
+import { GetFilterCountsOutputSchema } from "../schemas/output.js";
 import type { DogFilters } from "../types.js";
 import {
   AGE_CATEGORY_MAP,
@@ -20,7 +20,7 @@ export function registerGetFilterCountsTool(server: McpServer): void {
       title: "Get filter options",
       description: "Get available filter options with counts based on current filter context, plus the number of matching dogs and how many are good with children, dogs or cats, suit first-time owners, or have low, medium or high energy. Use this to show users valid filter choices that won't result in empty searches.",
       inputSchema: GetFilterCountsInputSchema,
-      outputSchema: GetFilterCountsOutputShape,
+      outputSchema: GetFilterCountsOutputSchema,
       annotations: {
         title: "Get filter options",
         readOnlyHint: true,

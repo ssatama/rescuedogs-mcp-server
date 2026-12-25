@@ -6,8 +6,8 @@ import express, {
   type Response,
 } from "express";
 import { rateLimit } from "express-rate-limit";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { toNodeHandler } from "@modelcontextprotocol/node";
+import { createMcpHandler, isInitializeRequest, ProtocolError } from "@modelcontextprotocol/server";
 import { createMcpServer } from "./server.js";
 import { RATE_LIMITS } from "./constants.js";
 import { log } from "./log.js";
@@ -58,7 +58,15 @@ export function createHttpApp(options: HttpAppOptions = {}): Express {
       // and it can reach the 405 below, rather than being blocked by CORS and
       // surfacing a network error on every session.
       methods: ["POST", "GET", "DELETE", "OPTIONS"],
-      allowedHeaders: ["content-type", "accept", "mcp-session-id", "mcp-protocol-version", "last-event-id"],
+      allowedHeaders: [
+        "content-type",
+        "accept",
+        "mcp-session-id",
+        "mcp-protocol-version",
+        "mcp-method",
+        "mcp-name",
+        "last-event-id",
+      ],
       exposedHeaders: ["mcp-session-id"],
       maxAge: 86400,
     })
@@ -86,6 +94,7 @@ export function createHttpApp(options: HttpAppOptions = {}): Express {
     },
     ...limiters,
     express.json({ limit: JSON_BODY_LIMIT }),
+    refuseUnparsedBody,
     handleMcpRequest
   );
 
@@ -145,6 +154,20 @@ function handleBodyParseError(
   res.status(status ?? 500).json(rpcError(-32603, "Internal server error"));
 }
 
+/**
+ * Refuses a body that express.json() skipped. The SDK's Node adapter would read
+ * it by itself, up to 4 MB, before refusing it.
+ */
+function refuseUnparsedBody(req: Request, res: Response, next: NextFunction): void {
+  if (req.body !== undefined) {
+    next();
+  } else if (/^application\/json\s*(;|$)/i.test(req.headers["content-type"] ?? "")) {
+    res.status(400).json(rpcError(-32700, "Parse error: request body is empty."));
+  } else {
+    res.status(415).json(rpcError(-32000, "Content-Type must be application/json."));
+  }
+}
+
 function rpcError(code: number, message: string) {
   return { jsonrpc: "2.0" as const, error: { code, message }, id: null };
 }
@@ -179,32 +202,61 @@ function buildLimiters(config: RateLimitOptions | false | undefined) {
 }
 
 /**
- * Logs which application connected, from the clientInfo of an initialize
- * request the SDK accepted (e.g. claude-ai, cursor). User-Agent can't answer
- * this: it names the HTTP stack or a proxy in front of the client, and is
- * often empty. Reading it back from the server, rather than from the raw body,
- * means rejected requests (bad Accept, invalid params, batches with several
- * initializes) log nothing and a request logs at most once. The strings are
- * client-controlled, so they are clipped.
+ * Logs which application connected (e.g. claude-ai, cursor), from the request
+ * a client opens with: initialize, or server/discover since 2026-07-28.
+ * User-Agent can't answer this: it names the HTTP stack or a proxy in front of
+ * the client, and is often empty. Only answered requests are logged, and one
+ * request logs at most once. The strings are client-controlled, so they are
+ * clipped.
  */
-function logClientInfo(server: McpServer, body: unknown): void {
-  const clientInfo = server.server.getClientVersion();
-  if (!clientInfo) return;
+function logClientInfo(body: unknown): void {
+  const opening = (Array.isArray(body) ? body : [body]).find(isOpening);
+  if (!opening) return;
 
+  const { params } = opening;
+  const meta = params._meta ?? {};
+  const client = params.clientInfo ?? meta["io.modelcontextprotocol/clientInfo"];
   const clip = (value: unknown) =>
     typeof value === "string" ? value.slice(0, 100) : undefined;
-  const initialize = (Array.isArray(body) ? body : [body]).find(
-    (message: unknown) =>
-      (message as { method?: unknown } | null)?.method === "initialize"
-  ) as { params?: { protocolVersion?: unknown } } | undefined;
 
   log("info", "mcp_initialize", {
     event: "mcp_initialize",
-    client: clip(clientInfo.name),
-    client_version: clip(clientInfo.version),
+    client: clip(client?.name),
+    client_version: clip(client?.version),
     // What the client asked for; the SDK falls back to its latest if unsupported.
-    requested_protocol_version: clip(initialize?.params?.protocolVersion),
+    requested_protocol_version: clip(
+      params.protocolVersion ?? meta["io.modelcontextprotocol/protocolVersion"]
+    ),
   });
+}
+
+interface ClientInfo {
+  name?: unknown;
+  version?: unknown;
+}
+
+interface OpeningRequest {
+  params: {
+    protocolVersion?: unknown;
+    clientInfo?: ClientInfo;
+    _meta?: {
+      "io.modelcontextprotocol/clientInfo"?: ClientInfo;
+      "io.modelcontextprotocol/protocolVersion"?: unknown;
+    };
+  };
+}
+
+function isOpening(message: unknown): message is OpeningRequest {
+  if (isInitializeRequest(message)) return true;
+  const { method, params } = (message ?? {}) as {
+    method?: unknown;
+    params?: OpeningRequest["params"] | null;
+  };
+  // Without a version the SDK takes it for a 2025 request, where the method is unknown
+  return (
+    method === "server/discover" &&
+    typeof params?._meta?.["io.modelcontextprotocol/protocolVersion"] === "string"
+  );
 }
 
 // Methods a client sends to a server. Anything else is logged as "other": the
@@ -232,8 +284,7 @@ const KNOWN_METHODS = new Set([
   "notifications/cancelled",
   "notifications/progress",
   "notifications/roots/list_changed",
-  // 2026-07-28 (stateless) protocol. The SDK rejects these until the server
-  // moves to the v2 SDK; naming them shows which probe a client sent.
+  // 2026-07-28 (stateless) protocol
   "server/discover",
   "subscriptions/listen",
 ]);
@@ -283,43 +334,38 @@ function logRejectedRequest(req: Request, res: Response): void {
   });
 }
 
-async function handleMcpRequest(req: Request, res: Response): Promise<void> {
-  // Stateless: a fresh server and transport per request. There is no
-  // per-user state to keep, and sharing one instance across concurrent
-  // requests would collide on JSON-RPC request ids.
-  const server = createMcpServer();
-  const transport = new StreamableHTTPServerTransport({
-    sessionIdGenerator: undefined,
-  });
-
-  // This is the only cleanup path on a public endpoint. An unhandled rejection
-  // would terminate the process under Node's default settings, taking every
-  // in-flight request with it.
-  res.on("close", () => {
-    logClientInfo(server, req.body);
-    const swallow = (error: unknown) =>
-      log("error", "mcp_cleanup_failed", {
-        event: "mcp_cleanup_failed",
-        error: error instanceof Error ? error.message : String(error),
-      });
-    transport.close().catch(swallow);
-    server.close().catch(swallow);
-  });
-
-  try {
-    await server.connect(transport);
-    await transport.handleRequest(req, res, req.body);
-  } catch (error) {
-    log("error", "mcp_request_failed", {
-      event: "mcp_request_failed",
-      error: error instanceof Error ? error.message : String(error),
-    });
-    if (!res.headersSent) {
-      res.status(500).json({
-        jsonrpc: "2.0",
-        error: { code: -32603, message: "Internal server error" },
-        id: null,
-      });
-    }
+// Stateless: a fresh server per request, for the 2026-07-28 protocol and for
+// the 2025 ones alike. There is no per-user state to keep, and sharing one
+// instance across concurrent requests would collide on JSON-RPC request ids.
+const serveMcp = toNodeHandler(
+  createMcpHandler(createMcpServer, {
+    onerror: logRequestFailure,
+  }),
+  {
+    // Turning the request into a web Request failed. The message can quote it.
+    onerror: (error) => logRequestFailure(new Error(`Unreadable request (${error.name})`)),
   }
+);
+
+// What the SDK calls the requests it refuses, besides its protocol errors
+const REFUSAL = /^(Rejected |Unsupported Media Type|subscriptions\/listen refused)/;
+
+/**
+ * Logs why the server failed to answer a request. The SDK reports refused
+ * requests here too. logRejectedRequest covers those, without the message,
+ * which can quote the client.
+ */
+function logRequestFailure(error: Error): void {
+  if (error instanceof ProtocolError || REFUSAL.test(error.message)) return;
+  log("error", "mcp_request_failed", { event: "mcp_request_failed", error: error.message });
+}
+
+async function handleMcpRequest(req: Request, res: Response): Promise<void> {
+  res.on("finish", () => {
+    if (res.statusCode === 200) logClientInfo(req.body);
+  });
+  // The SDK's Node adapter puts it in a URL, which fails if it is malformed.
+  // Nothing here uses it.
+  req.headers.host = "localhost";
+  await serveMcp(req, res, req.body);
 }

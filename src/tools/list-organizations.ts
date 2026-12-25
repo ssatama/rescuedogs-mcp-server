@@ -1,9 +1,9 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { apiClient } from "../services/api-client.js";
 import { cacheService } from "../services/cache-service.js";
 import { formatOrganizationsListMarkdown } from "../services/formatters.js";
 import { ListOrganizationsInputSchema } from "../schemas/index.js";
-import { ListOrganizationsOutputShape } from "../schemas/output.js";
+import { ListOrganizationsOutputSchema } from "../schemas/output.js";
 import { normalizeCountryForApi } from "../utils/mappings.js";
 import { toPublicOrganization } from "../services/projection.js";
 import type { Organization } from "../types.js";
@@ -16,7 +16,7 @@ export function registerListOrganizationsTool(server: McpServer): void {
       description:
         "List rescue organizations with each one's country and city, the countries it adopts to, its adoption fees, website and number of available dogs. Each has a numeric id to pass as organization_id to rescuedogs_search_dogs. Filter by the organization's country, or by the country the adopter lives in, with an ISO code (GB and UK both work); active_only (default true) returns active organizations only. Returns up to 50 (default 20).",
       inputSchema: ListOrganizationsInputSchema,
-      outputSchema: ListOrganizationsOutputShape,
+      outputSchema: ListOrganizationsOutputSchema,
       annotations: {
         title: "List rescue organizations",
         readOnlyHint: true,

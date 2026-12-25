@@ -1,11 +1,11 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { apiClient } from "../services/api-client.js";
 import { cacheService } from "../services/cache-service.js";
 import { formatStatisticsMarkdown } from "../services/formatters.js";
 import { CACHE_TTL, EXTRA_GRACE_MS } from "../constants.js";
 import { within } from "../utils/within.js";
 import { GetStatisticsInputSchema } from "../schemas/index.js";
-import { GetStatisticsOutputShape } from "../schemas/output.js";
+import { GetStatisticsOutputSchema } from "../schemas/output.js";
 
 export function registerGetStatisticsTool(server: McpServer): void {
   server.registerTool(
@@ -15,7 +15,7 @@ export function registerGetStatisticsTool(server: McpServer): void {
       description:
         "Get platform-wide totals: how many rescue dogs are available, how many organizations list them, how many were listed this week, and dog counts by the country the dog is in and by the country its rescue is based in. Takes no filters. For counts under specific criteria use rescuedogs_get_filter_counts, and for per-rescue details rescuedogs_list_organizations.",
       inputSchema: GetStatisticsInputSchema,
-      outputSchema: GetStatisticsOutputShape,
+      outputSchema: GetStatisticsOutputSchema,
       annotations: {
         title: "Get platform statistics",
         readOnlyHint: true,

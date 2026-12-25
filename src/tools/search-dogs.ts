@@ -1,4 +1,4 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { apiClient } from "../services/api-client.js";
 import { cacheService } from "../services/cache-service.js";
 import { resolveBreed } from "../services/breed-resolver.js";
@@ -8,7 +8,7 @@ import { formatDogsListMarkdown } from "../services/formatters.js";
 import { fetchDogImages, type ImageContent } from "../services/image-service.js";
 import { toPublicDogListItem, toPublicDogSummary } from "../services/projection.js";
 import { SearchDogsInputSchema } from "../schemas/index.js";
-import { SearchDogsOutputShape } from "../schemas/output.js";
+import { SearchDogsOutputSchema } from "../schemas/output.js";
 import type { Dog, DogFilters, ImagePreset, Organization } from "../types.js";
 import {
   AGE_CATEGORY_MAP,
@@ -47,7 +47,7 @@ export function registerSearchDogsTool(server: McpServer): void {
       description:
         "Search rescue dogs available for adoption from European and UK rescue organizations by concrete criteria: breed, size, age, sex, energy, owner experience, home type, compatibility with children or other pets, the country the adopter lives in, and the country the dog is in. Every filter given must match. Returns one page of summaries (default 10, up to 50) with the total and has_more; page with offset. A query that is exactly a rescue organization's name returns that organization's dogs instead of a text search. Each result has a slug for rescuedogs_get_dog_details and the rescue's adoption_url. When the adopter describes a lifestyle rather than criteria, rescuedogs_match_preferences fits better; when a search returns nothing, rescuedogs_get_filter_counts shows which values still have dogs.",
       inputSchema: SearchDogsInputSchema,
-      outputSchema: SearchDogsOutputShape,
+      outputSchema: SearchDogsOutputSchema,
       annotations: {
         title: "Search rescue dogs",
         readOnlyHint: true,

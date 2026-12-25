@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Moved to version 2 of the MCP TypeScript SDK. The server speaks the 2026-07-28
+  protocol over HTTP and stdio, next to the 2025 versions it already served.
+  Over stdio it now stops as soon as its input closes, as MCP advises, so a
+  script that pipes requests in must keep the input open until it has the answers.
+
 ## [4.0.0] - 2026-12-25
 
 Searches find every dog of a breed, lifestyle matching ranks dogs instead of
