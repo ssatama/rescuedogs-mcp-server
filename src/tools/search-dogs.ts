@@ -3,12 +3,13 @@ import { apiClient } from "../services/api-client.js";
 import { cacheService } from "../services/cache-service.js";
 import { resolveBreed } from "../services/breed-resolver.js";
 import { homeNotes, householdNotes } from "../services/match-notes.js";
+import { getFilterCounts } from "../services/filter-counts.js";
 import { formatDogsListMarkdown } from "../services/formatters.js";
 import { fetchDogImages, type ImageContent } from "../services/image-service.js";
-import { toPublicDog, toPublicDogSummary } from "../services/projection.js";
+import { toPublicDogListItem, toPublicDogSummary } from "../services/projection.js";
 import { SearchDogsInputSchema } from "../schemas/index.js";
 import { SearchDogsOutputShape } from "../schemas/output.js";
-import type { Dog, ImagePreset, Organization } from "../types.js";
+import type { Dog, DogFilters, ImagePreset, Organization } from "../types.js";
 import {
   AGE_CATEGORY_MAP,
   SEX_MAP,
@@ -43,7 +44,7 @@ export function registerSearchDogsTool(server: McpServer): void {
     {
       title: "Search rescue dogs",
       description:
-        "Search rescue dogs available for adoption from European and UK rescue organizations by concrete criteria: breed, size, age, sex, energy, owner experience, home type, compatibility with children or other pets, and the country the adopter lives in. Every filter given must match. Returns one page of summaries (default 10, up to 50) with has_more; page with offset. A query that is exactly a rescue organization's name returns that organization's dogs instead of a text search. Each result has a slug for rescuedogs_get_dog_details and the rescue's adoption_url. When the adopter describes a lifestyle rather than criteria, rescuedogs_match_preferences fits better; when a search returns nothing, rescuedogs_get_filter_counts shows which values still have dogs.",
+        "Search rescue dogs available for adoption from European and UK rescue organizations by concrete criteria: breed, size, age, sex, energy, owner experience, home type, compatibility with children or other pets, the country the adopter lives in, and the country the dog is in. Every filter given must match. Returns one page of summaries (default 10, up to 50) with the total and has_more; page with offset. A query that is exactly a rescue organization's name returns that organization's dogs instead of a text search. Each result has a slug for rescuedogs_get_dog_details and the rescue's adoption_url. When the adopter describes a lifestyle rather than criteria, rescuedogs_match_preferences fits better; when a search returns nothing, rescuedogs_get_filter_counts shows which values still have dogs.",
       inputSchema: SearchDogsInputSchema,
       outputSchema: SearchDogsOutputShape,
       annotations: {
@@ -74,12 +75,15 @@ export function registerSearchDogsTool(server: McpServer): void {
         if (searchQuery && !organizationId) {
           let orgs = cacheService.getOrganizations<Organization[]>();
           if (!orgs) {
-            orgs = await apiClient.getOrganizations({ active_only: true });
-            cacheService.setOrganizations(orgs);
+            // Without the list, the query is still a valid text search
+            orgs = await apiClient
+              .getOrganizations({ active_only: true }, true)
+              .catch(() => undefined);
+            if (orgs) cacheService.setOrganizations(orgs);
           }
 
           const normalizedQuery = normalizeOrgName(searchQuery);
-          const matchedOrg = orgs.find((o) =>
+          const matchedOrg = orgs?.find((o) =>
             orgNameAliases(o.name).includes(normalizedQuery)
           );
 
@@ -97,7 +101,7 @@ export function registerSearchDogsTool(server: McpServer): void {
           );
         }
 
-        const dogs = await apiClient.searchDogs({
+        const filters: DogFilters = {
           search: searchQuery,
           ...breed?.filter,
           breed_group: parsed.breed_group,
@@ -110,14 +114,28 @@ export function registerSearchDogsTool(server: McpServer): void {
           available_to_country: normalizeCountryForApi(
             parsed.adoptable_to_country
           ),
+          location_country: normalizeCountryForApi(parsed.location_country),
           organization_id: organizationId,
           good_with_kids: parsed.good_with_kids,
           good_with_dogs: parsed.good_with_dogs,
           good_with_cats: parsed.good_with_cats,
-          sort: parsed.sort ? SORT_MAP[parsed.sort] : undefined,
-          limit: parsed.limit,
-          offset: parsed.offset,
-        });
+        };
+        const [dogs, counted] = await Promise.all([
+          apiClient.searchDogs({
+            ...filters,
+            sort: parsed.sort ? SORT_MAP[parsed.sort] : undefined,
+            limit: parsed.limit,
+            offset: parsed.offset,
+          }),
+          // The total is an extra: the search stands without it
+          getFilterCounts(filters, true).then((counts) => counts.total).catch(() => undefined),
+        ]);
+        // The counts can be a few minutes old, so what the page itself shows wins
+        const end = parsed.offset + dogs.length;
+        const isLast = dogs.length < parsed.limit;
+        let total = counted;
+        if (isLast && (dogs.length > 0 || parsed.offset === 0)) total = end;
+        else if (total !== undefined && dogs.length > 0) total = Math.max(total, end);
 
         const notes = dogs.map((dog) => [...householdNotes(dog, parsed), ...homeNotes(dog, parsed)]);
         const withNotes = <T extends object>(project: (dog: Dog) => T) =>
@@ -126,31 +144,25 @@ export function registerSearchDogsTool(server: McpServer): void {
             ...(notes[i]!.length > 0 && { match_notes: notes[i] }),
           }));
 
-        const structured = {
+        const page = {
           ...(breed && { breed_match: breed.match }),
+          ...(total !== undefined && { total }),
           count: dogs.length,
-          has_more: dogs.length === parsed.limit,
+          has_more: !isLast && counted !== end,
+        };
+        const structured = {
+          ...page,
           dogs: withNotes(toPublicDogSummary),
         };
 
         if (parsed.response_format === "json") {
-          // Text keeps the full records it returned in 2.0.0; only
-          // structuredContent uses the lighter summary shape.
+          // The text has more of each record than structuredContent's summary
           return {
             structuredContent: structured,
             content: [
               {
                 type: "text" as const,
-                text: JSON.stringify(
-                  {
-                    ...(breed && { breed_match: breed.match }),
-                    count: dogs.length,
-                    dogs: withNotes(toPublicDog),
-                    has_more: dogs.length === parsed.limit,
-                  },
-                  null,
-                  2
-                ),
+                text: JSON.stringify({ ...page, dogs: withNotes(toPublicDogListItem) }),
               },
             ],
           };
@@ -169,7 +181,7 @@ export function registerSearchDogsTool(server: McpServer): void {
             breed?.match.note,
             formatDogsListMarkdown(
               dogs,
-              { offset: parsed.offset ?? 0, limit: parsed.limit ?? 10 },
+              { offset: parsed.offset, hasMore: page.has_more, total },
               notes
             ),
           ]

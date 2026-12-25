@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
+import { CACHE_MAX_KEYS } from "../../src/constants.js";
 import { CacheService } from "../../src/services/cache-service.js";
 
 describe("CacheService", () => {
@@ -6,6 +7,24 @@ describe("CacheService", () => {
 
   beforeEach(() => {
     cache = new CacheService();
+  });
+
+  it("stops caching photos at the limit instead of failing", () => {
+    for (let i = 0; i < CACHE_MAX_KEYS.IMAGES; i++) cache.setImage(`url-${i}`, "data");
+
+    expect(() => cache.setImage("one-more", "data")).not.toThrow();
+    expect(cache.getImage("one-more")).toBeUndefined();
+    expect(cache.getImage("url-0")).toBe("data");
+    cache.set("statistics", 1);
+    expect(cache.get("statistics")).toBe(1);
+  });
+
+  it("keeps caching shared data when searches have filled their part", () => {
+    for (let i = 0; i <= CACHE_MAX_KEYS.LOOKUPS; i++) cache.setFilterCounts(`${i}`, i);
+
+    expect(cache.getFilterCounts(`${CACHE_MAX_KEYS.LOOKUPS}`)).toBeUndefined();
+    cache.setStatistics({ total_dogs: 1 });
+    expect(cache.getStatistics()).toEqual({ total_dogs: 1 });
   });
 
   describe("basic operations", () => {

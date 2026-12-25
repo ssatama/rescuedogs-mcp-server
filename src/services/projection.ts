@@ -67,7 +67,10 @@ export interface PublicDog {
   age_max_months?: number;
   sex?: string;
   size?: string;
+  location_country?: string;
+  listed_on?: string;
   adoption_url: string;
+  rescuedogs_url: string;
   primary_image_url?: string;
   photo_urls?: string[];
   profile?: PublicProfile;
@@ -121,6 +124,22 @@ export function isAvailable(dog: Dog): boolean {
   );
 }
 
+/** The dog's page on rescuedogs.me. */
+export function dogPageUrl(dog: Dog): string {
+  return `https://www.rescuedogs.me/dogs/${dog.slug}`;
+}
+
+/** Country the dog is in now, which is often not the rescue's own. */
+export function locationCountry(dog: Dog): string | undefined {
+  const country = dog.properties?.location_country;
+  return typeof country === "string" && country ? country : undefined;
+}
+
+/** The day the dog was first listed, as YYYY-MM-DD. */
+export function listedOn(dog: Dog): string | undefined {
+  return dog.created_at?.slice(0, 10) || undefined;
+}
+
 // The numeric id is deliberately absent: slug is the handle every tool takes.
 //
 // Required fields are set outside compact(): compact strips nullish values, so
@@ -132,9 +151,12 @@ export function toPublicDog(dog: Dog): PublicDog {
     slug: dog.slug,
     name: dog.name,
     adoption_url: dog.adoption_url,
+    rescuedogs_url: dogPageUrl(dog),
     available: isAvailable(dog),
     ...compact({
       status: dog.status ?? undefined,
+      location_country: locationCountry(dog),
+      listed_on: listedOn(dog),
       breed: dog.standardized_breed ?? dog.breed ?? undefined,
       breed_group: dog.breed_group ?? undefined,
       age_text: dog.age_text ?? undefined,
@@ -154,6 +176,27 @@ export function toPublicDog(dog: Dog): PublicDog {
   };
 }
 
+/**
+ * A dog in the JSON text of a list: the full record without its bulkiest
+ * parts, which made 50 dogs over 90 KB. rescuedogs_get_dog_details has them.
+ */
+export function toPublicDogListItem(dog: Dog): PublicDog {
+  const { profile, organization, ...rest } = toPublicDog(dog);
+  delete rest.photo_urls;
+  delete profile?.description;
+  return {
+    ...rest,
+    ...(profile && { profile }),
+    ...(organization && {
+      organization: {
+        id: organization.id,
+        name: organization.name,
+        country: organization.country,
+      },
+    }),
+  };
+}
+
 export interface PublicDogSummary {
   slug: string;
   name: string;
@@ -161,7 +204,10 @@ export interface PublicDogSummary {
   age_text?: string;
   sex?: string;
   size?: string;
+  location_country?: string;
+  listed_on?: string;
   adoption_url: string;
+  rescuedogs_url: string;
   tagline?: string;
   energy_level?: string;
   experience_level?: string;
@@ -182,7 +228,10 @@ export function toPublicDogSummary(dog: Dog): PublicDogSummary {
     slug: dog.slug,
     name: dog.name,
     adoption_url: dog.adoption_url,
+    rescuedogs_url: dogPageUrl(dog),
     ...compact({
+      location_country: locationCountry(dog),
+      listed_on: listedOn(dog),
       breed: dog.standardized_breed ?? dog.breed ?? undefined,
       age_text: dog.age_text ?? undefined,
       sex: dog.sex ?? undefined,

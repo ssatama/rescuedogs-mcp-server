@@ -20,13 +20,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `rescuedogs_search_dogs` adds `match_notes` to dogs that pass a filter on a
   qualified or guessed answer: "older children only" for `good_with_kids`, or a
   `home_type` that isn't really known (27 of 46 `apartment_ok` dogs).
+- JSON text results are compact and smaller. A list leaves out each dog's
+  description and photo links, which `rescuedogs_get_dog_details` has;
+  `rescuedogs_list_breeds` honours `limit`; `rescuedogs_get_statistics` leaves
+  out organization descriptions and links.
+- `rescuedogs_list_breeds` totals cover every breed matching the filters, not
+  only the ones `limit` lets through.
+
+### Removed
+
+- `available_region_options` from `rescuedogs_get_filter_counts`. It was always empty.
 
 ### Added
 
+- Where a dog is now: a `location_country` filter in `rescuedogs_search_dogs`
+  and `rescuedogs_get_filter_counts`, and the country on every dog. Also new on
+  each dog: `listed_on` and its rescuedogs.me page.
+- `rescuedogs_search_dogs` returns the `total` number of matches, and
+  `has_more` is exact.
+- `rescuedogs_get_filter_counts` takes breed group, energy, experience, home
+  type and organization filters, and shows organizations and dog locations in
+  its markdown.
+- `adoptable_to_country` filter in `rescuedogs_list_organizations`.
+- `rescuedogs_get_statistics` counts dogs by the country they are in, with new
+  listings and organizations in the structured result.
+- Failed tool calls log the kind of failure, never the input.
 - `rescuedogs_get_adoption_guide` has entry rules for Switzerland (`CH`).
 
 ### Fixed
 
+- `rescuedogs_get_statistics` labelled the rescues' home countries as where the
+  dogs are.
+- A text search no longer fails when the organization list can't be loaded.
+- The photo cache has a size limit; it could grow until the server ran out of memory.
+- `image_preset` sizes are described as they are: 320 and 640 px wide.
 - The adoption guide describes the right import rules. Rehoming a dog across a
   border is a commercial import, not pet travel, in Great Britain, the EU and
   Switzerland. It now covers approved importers and *Brucella canis* tests for

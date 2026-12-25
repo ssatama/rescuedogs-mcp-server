@@ -218,29 +218,35 @@ describe("ApiClient", () => {
   });
 
   describe("getOrganizations", () => {
-    it("constructs correct URL with filters", async () => {
+    it("asks for every organization, not the API's default of 20", async () => {
       mockRequest.mockResolvedValue({ data: [] });
 
-      await apiClient.getOrganizations({
-        country: "UK",
-        active_only: true,
-        limit: 10,
-      });
+      await apiClient.getOrganizations({ active_only: true });
 
       const config = mockRequest.mock.calls[0]![0];
-      expect(config.url).toContain("country=UK");
-      expect(config.url).toContain("active_only=true");
-      expect(config.url).toContain("limit=10");
+      expect(config.url).toBe("/api/organizations/?active_only=true&limit=1000");
     });
+  });
 
-    it("calls bare URL when no params provided", async () => {
-      mockRequest.mockResolvedValue({ data: [] });
+  it("sends the same filters for a search and its counts", async () => {
+    mockRequest.mockResolvedValue({ data: [] });
+    const filters = {
+      primary_breed: "Hound",
+      location_country: "UK",
+      organization_id: 28,
+      good_with_cats: true,
+      good_with_dogs: false,
+      energy: "high",
+    };
 
-      await apiClient.getOrganizations();
+    await apiClient.searchDogs(filters);
+    await apiClient.getFilterCounts(filters);
 
-      const config = mockRequest.mock.calls[0]![0];
-      expect(config.url).toBe("/api/organizations/");
-    });
+    const [search, counts] = mockRequest.mock.calls.map(([config]) => config.url.split("?")[1]);
+    expect(counts).toBe(search);
+    expect(search).toContain("location_country=UK");
+    expect(search).toContain("good_with_cats=true");
+    expect(search).not.toContain("good_with_dogs");
   });
 
   describe("error handling", () => {

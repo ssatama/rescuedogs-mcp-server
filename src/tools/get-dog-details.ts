@@ -37,7 +37,7 @@ export function registerGetDogDetailsTool(server: McpServer): void {
           return {
             structuredContent: structured,
             content: [
-              { type: "text" as const, text: JSON.stringify(structured.dog, null, 2) },
+              { type: "text" as const, text: JSON.stringify(structured.dog) },
             ],
           };
         }

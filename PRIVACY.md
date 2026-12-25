@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated: 22 September 2026**
+**Last updated: 25 December 2026**
 
 This policy covers the `rescuedogs-mcp-server` MCP server, both the remote
 endpoint at `https://mcp.rescuedogs.me/mcp` and the npm package that runs locally over stdio.
@@ -23,7 +23,8 @@ The `rescuedogs_match_preferences` tool accepts details about your household
 used only as search filters for that single request.
 
 **Operational logs.** The server writes one line per tool call containing the
-tool name, how long it took, and whether it succeeded, and one line per
+tool name, how long it took, whether it succeeded, and if not the kind of
+failure (such as "Not found"), and one line per
 connection naming the client application and version it reports (for example
 `claude-ai 0.1.0`) and the protocol version it requested. When a request is
 rejected (malformed, unsupported, or rate-limited), it also logs the status

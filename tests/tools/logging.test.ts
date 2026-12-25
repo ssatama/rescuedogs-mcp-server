@@ -63,7 +63,7 @@ describe("wrapWithLogging", () => {
       { title: "Failing tool", description: "description" },
       async () => ({
         isError: true,
-        content: [{ type: "text", text: "Error: something broke" }],
+        content: [{ type: "text", text: 'Error: Not found: no dog has the slug "secret"' }],
       })
     );
 
@@ -75,6 +75,9 @@ describe("wrapWithLogging", () => {
     expect(logLine.tool).toBe("failing_tool");
     expect(logLine.status).toBe("error");
     expect(logLine.level).toBe("warn");
+    // The kind only: a message can quote what the user typed
+    expect(logLine.failure).toBe("Not found");
+    expect(stderrSpy.mock.calls[0]![0]).not.toContain("secret");
     expect(typeof logLine.duration_ms).toBe("number");
   });
 

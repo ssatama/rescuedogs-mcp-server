@@ -1,13 +1,14 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { apiClient } from "../services/api-client.js";
-import { cacheService } from "../services/cache-service.js";
+import { getFilterCounts } from "../services/filter-counts.js";
 import { formatFilterCountsMarkdown } from "../services/formatters.js";
 import { resolveBreed } from "../services/breed-resolver.js";
 import { GetFilterCountsInputSchema } from "../schemas/index.js";
 import { GetFilterCountsOutputShape } from "../schemas/output.js";
+import type { DogFilters } from "../types.js";
 import {
   AGE_CATEGORY_MAP,
   SEX_MAP,
+  energyFilter,
   normalizeCountryForApi,
   normalizeSize,
 } from "../utils/mappings.js";
@@ -34,39 +35,30 @@ export function registerGetFilterCountsTool(server: McpServer): void {
 
         const raw = parsed.current_filters || {};
         const breed = raw.breed ? await resolveBreed(raw.breed) : undefined;
-        const params: Parameters<typeof apiClient.getFilterCounts>[0] = {
+        const params: DogFilters = {
           ...breed?.filter,
+          breed_group: raw.breed_group,
           standardized_size: normalizeSize(raw.size),
           age_category: raw.age_category
             ? AGE_CATEGORY_MAP[raw.age_category]
             : undefined,
           sex: raw.sex ? SEX_MAP[raw.sex] : undefined,
+          ...energyFilter(raw.energy_level),
+          home_type: raw.home_type,
+          experience_level: raw.experience_level,
           available_to_country: normalizeCountryForApi(raw.adoptable_to_country),
-          // The API filters on true only
-          good_with_kids: raw.good_with_kids || undefined,
-          good_with_dogs: raw.good_with_dogs || undefined,
-          good_with_cats: raw.good_with_cats || undefined,
+          location_country: normalizeCountryForApi(raw.location_country),
+          organization_id: raw.organization_id,
+          good_with_kids: raw.good_with_kids,
+          good_with_dogs: raw.good_with_dogs,
+          good_with_cats: raw.good_with_cats,
         };
 
-        // Deterministic cache key: the params actually sent, sorted, unset dropped
-        const filterHash = JSON.stringify(
-          Object.fromEntries(
-            Object.entries(params)
-              .filter(([, value]) => value)
-              .sort(([a], [b]) => a.localeCompare(b))
-          )
-        );
-        let counts =
-          cacheService.getFilterCounts<
-            Awaited<ReturnType<typeof apiClient.getFilterCounts>>
-          >(filterHash);
+        const counts = await getFilterCounts(params);
 
-        if (!counts) {
-          counts = await apiClient.getFilterCounts(params);
-          cacheService.setFilterCounts(filterHash, counts);
-        }
-
-        // Countries sorted by count so the most useful choices come first
+        // Sorted by count so the most useful choices come first
+        const byCount = <T extends { count: number }>(options: T[]) =>
+          [...options].sort((a, b) => b.count - a.count);
         const structured = {
           ...(breed && { breed_match: breed.match }),
           ...(counts.total !== undefined && { total: counts.total }),
@@ -75,12 +67,9 @@ export function registerGetFilterCountsTool(server: McpServer): void {
           age_options: counts.age_options,
           sex_options: counts.sex_options,
           breed_options: counts.breed_options,
-          organization_options: counts.organization_options,
-          available_country_options: [...counts.available_country_options].sort(
-            (a, b) => b.count - a.count
-          ),
-          location_country_options: counts.location_country_options,
-          available_region_options: counts.available_region_options,
+          organization_options: byCount(counts.organization_options),
+          available_country_options: byCount(counts.available_country_options),
+          location_country_options: byCount(counts.location_country_options),
         };
 
         return {
@@ -90,17 +79,8 @@ export function registerGetFilterCountsTool(server: McpServer): void {
               type: "text" as const,
               text:
                 parsed.response_format === "json"
-                  ? JSON.stringify(
-                      {
-                        ...(breed && { breed_match: breed.match }),
-                        ...counts,
-                        available_country_options:
-                          structured.available_country_options,
-                      },
-                      null,
-                      2
-                    )
-                  : [breed?.match.note, formatFilterCountsMarkdown(counts)]
+                  ? JSON.stringify(structured)
+                  : [breed?.match.note, formatFilterCountsMarkdown(structured)]
                       .filter(Boolean)
                       .join("\n\n"),
             },

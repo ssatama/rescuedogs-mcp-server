@@ -83,12 +83,13 @@ Search for rescue dogs with comprehensive filtering.
 - `home_type` - apartment_ok, house_preferred, house_required. Nearly all dogs are
   house_preferred, most of them as a guess. Dogs matching only by a guess say so
 - `adoptable_to_country` - ISO country code (GB, IE, FR, DE)
+- `location_country` - ISO code of the country the dog is in now
 - `organization_id` - Restrict to one rescue (see `rescuedogs_list_organizations`)
 - `good_with_kids`, `good_with_dogs`, `good_with_cats` - boolean
 - `sort` - recommended (mixes rescues), newest (default), waiting_longest, youngest, oldest
 - `limit` (1-50, default 10), `offset` - pagination
 - `include_images` - Include dog photos (default: false, max 5 dogs)
-- `image_preset` - `thumbnail` (200x200) or `medium` (400x400)
+- `image_preset` - `thumbnail` (320 px wide) or `medium` (640 px wide)
 - `response_format` - `markdown` (default) or `json`
 
 ### rescuedogs_get_dog_details
@@ -147,8 +148,8 @@ first-time owners, and have low, medium or high energy.
 ```
 
 **Parameters:**
-- `current_filters` - Object with any of `breed`, `size`, `age_category`, `sex`,
-  `adoptable_to_country`, `good_with_kids`, `good_with_dogs`, `good_with_cats`
+- `current_filters` - Object with any `rescuedogs_search_dogs` filter except
+  `query`, by the same names
 - `response_format` - `markdown` (default) or `json`
 
 ### rescuedogs_list_organizations
@@ -162,6 +163,7 @@ List rescue organizations with their statistics.
 
 **Parameters:**
 - `country` - Filter by ISO country code
+- `adoptable_to_country` - Only rescues that adopt to this country
 - `active_only` - Only active organizations (default: true)
 - `limit` - Number to return (1-50, default 20)
 - `response_format` - `markdown` (default) or `json`
@@ -210,9 +212,11 @@ Get information about the rescue dog adoption process.
 
 ## Geographic Scope
 
-Dogs are listed by European and UK rescue organizations. They are currently
-located in the UK, Germany, Serbia, Bulgaria, Bosnia, Turkey and Cyprus, and
-most rescues ship across the EU, EEA and UK.
+Dogs are listed by European and UK rescue organizations, and most rescues ship
+across the EU, EEA and UK. A dog is often not in the country its rescue is based
+in: in December 2026 most were in the UK, Romania, Spain and Germany. Filter by
+`location_country` for where a dog is now, or `adoptable_to_country` for where
+it can go.
 
 US, Canadian and Australian rescues are not covered.
 
@@ -222,7 +226,7 @@ coverage changes as organizations are added.
 
 ## Country Codes
 
-Use these codes for the `adoptable_to_country` parameter:
+Use these codes for `adoptable_to_country` and `location_country`:
 
 | Code | Country |
 |------|---------|
@@ -246,7 +250,7 @@ Dogs can be adopted to countries where the rescue organization ships to. Use `re
 
 All data comes from [rescuedogs.me](https://www.rescuedogs.me), which aggregates
 listings from independent rescue organizations. At the time of writing that is
-roughly 1,400 available dogs across 96 breeds from 11 organizations; call
+roughly 1,500 available dogs from 12 organizations; call
 `rescuedogs_get_statistics` for current figures. About 99% of dogs carry an
 AI-generated personality profile.
 
@@ -344,6 +348,7 @@ src/
 │   ├── api-client.ts     # Axios-based API client with retry logic
 │   ├── breed-resolver.ts # Maps a typed breed to the API filter for it
 │   ├── cache-service.ts  # In-memory cache with TTL support
+│   ├── filter-counts.ts  # Cached filter counts
 │   ├── formatters.ts     # Markdown formatters for API responses
 │   ├── image-service.ts  # Image fetching and CDN transform URLs
 │   ├── matching.ts       # Ranked lifestyle matching

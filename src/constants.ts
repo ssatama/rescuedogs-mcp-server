@@ -14,6 +14,13 @@ export const CACHE_TTL = {
   IMAGES: 30 * 60 * 1000, // 30 minutes
 } as const;
 
+// The server is public, so nothing a caller chooses may grow memory without
+// end. A 640 px photo is about 100 KB as base64.
+export const CACHE_MAX_KEYS = {
+  LOOKUPS: 2000,
+  IMAGES: 300,
+} as const;
+
 /**
  * Pre-generated WebP variant widths on images.rescuedogs.me (rescue-dog-aggregator
  * utils/image_variants.py). Each image has <key>_w{320,640,1200}.webp; there is no
@@ -34,6 +41,7 @@ export const DISPLAY_LIMITS = {
   MAX_STATS_ORGANIZATIONS: 5,
   MAX_FILTER_COUNTRIES: 15,
   MAX_FILTER_BREEDS: 10,
+  MAX_FILTER_ORGANIZATIONS: 20,
 } as const;
 
 // Guards a public, unauthenticated endpoint that fronts the rescuedogs API.

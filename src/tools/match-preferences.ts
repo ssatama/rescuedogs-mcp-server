@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { findMatches } from "../services/matching.js";
 import { formatDogsListMarkdown } from "../services/formatters.js";
 import { fetchDogImages, type ImageContent } from "../services/image-service.js";
-import { toPublicDog, toPublicDogSummary } from "../services/projection.js";
+import { toPublicDogListItem, toPublicDogSummary } from "../services/projection.js";
 import { MatchPreferencesInputSchema } from "../schemas/index.js";
 import { MatchPreferencesOutputShape } from "../schemas/output.js";
 import {
@@ -70,22 +70,18 @@ export function registerMatchPreferencesTool(server: McpServer): void {
         };
 
         if (parsed.response_format === "json") {
-          // Text keeps the full records it returned in 2.0.0.
+          // The text has more of each record than structuredContent's summary
           return {
             structuredContent: structured,
             content: [
               {
                 type: "text" as const,
-                text: JSON.stringify(
-                  {
-                    count: structured.count,
-                    ...(incomplete && { incomplete }),
-                    matched_criteria: structured.matched_criteria,
-                    dogs: withNotes(toPublicDog),
-                  },
-                  null,
-                  2
-                ),
+                text: JSON.stringify({
+                  count: structured.count,
+                  ...(incomplete && { incomplete }),
+                  matched_criteria: structured.matched_criteria,
+                  dogs: withNotes(toPublicDogListItem),
+                }),
               },
             ],
           };

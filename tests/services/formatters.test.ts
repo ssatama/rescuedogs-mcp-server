@@ -186,16 +186,18 @@ describe("formatDogsListMarkdown", () => {
   it("shows pagination info with more results available", () => {
     const result = formatDogsListMarkdown([mockDog], {
       offset: 0,
-      limit: 1,
+      hasMore: true,
+      total: 568,
     });
-    expect(result).toContain("Showing 1-1");
+    expect(result).toContain("(1 of 568 dogs)");
+    expect(result).toContain("Showing 1-1 of 568.");
     expect(result).toContain("More results available");
   });
 
   it("shows pagination info without more results", () => {
     const result = formatDogsListMarkdown([mockDog], {
       offset: 0,
-      limit: 10,
+      hasMore: false,
     });
     expect(result).toContain("Showing 1-1");
     expect(result).not.toContain("More results available");
@@ -345,7 +347,7 @@ describe("formatStatisticsMarkdown", () => {
 
   it("includes countries covered count", () => {
     const result = formatStatisticsMarkdown(mockStatistics);
-    expect(result).toContain("Countries Covered");
+    expect(result).toContain("**Rescues Based In:** 3 countries");
     expect(result).toContain("3");
   });
 
@@ -399,7 +401,6 @@ describe("formatFilterCountsMarkdown", () => {
       organization_options: [],
       location_country_options: [],
       available_country_options: [],
-      available_region_options: [],
     };
     const result = formatFilterCountsMarkdown(emptyCounts);
     expect(result).toContain("Available Filter Options");

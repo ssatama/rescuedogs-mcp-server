@@ -11,7 +11,7 @@ import type {
   LifestyleCounts,
 } from "../types.js";
 import { sizeLabel } from "../utils/mappings.js";
-import { isAvailable } from "./projection.js";
+import { dogPageUrl, isAvailable, listedOn, locationCountry } from "./projection.js";
 import { assessedProfile } from "./profile.js";
 
 // Formats the AI profiler block that the API returns inline on every animal.
@@ -186,6 +186,12 @@ export function formatDogMarkdown(dog: Dog): string {
   if (dog.breed_group) {
     parts.push(`- **Breed Group:** ${dog.breed_group}`);
   }
+  if (locationCountry(dog)) {
+    parts.push(`- **Currently in:** ${locationCountry(dog)}`);
+  }
+  if (listedOn(dog)) {
+    parts.push(`- **Listed since:** ${listedOn(dog)}`);
+  }
   parts.push("");
 
   if (profile) {
@@ -207,7 +213,7 @@ export function formatDogMarkdown(dog: Dog): string {
     parts.push("");
     parts.push(`- **Name:** ${dog.organization.name}`);
     if (dog.organization.city && dog.organization.country) {
-      parts.push(`- **Location:** ${dog.organization.city}, ${dog.organization.country}`);
+      parts.push(`- **Based in:** ${dog.organization.city}, ${dog.organization.country}`);
     }
     if (dog.organization.website_url) {
       parts.push(`- **Website:** ${dog.organization.website_url}`);
@@ -224,14 +230,14 @@ export function formatDogMarkdown(dog: Dog): string {
       : `**Original listing (may be gone):** ${dog.adoption_url}`
   );
   parts.push("");
-  parts.push(`*View full profile on rescuedogs.me: https://www.rescuedogs.me/dogs/${dog.slug}*`);
+  parts.push(`*View full profile on rescuedogs.me: ${dogPageUrl(dog)}*`);
 
   return truncateIfNeeded(parts.join("\n"));
 }
 
 export function formatDogsListMarkdown(
   dogs: Dog[],
-  pagination?: { offset: number; limit: number },
+  pagination?: { offset: number; hasMore: boolean; total?: number },
   /** Per dog, by position: what falls short of a lifestyle match */
   notes: string[][] = []
 ): string {
@@ -249,7 +255,10 @@ No dogs found matching your criteria.
   }
 
   const parts: string[] = [];
-  parts.push(`# Search Results (${dogs.length} dogs)`);
+  const total = pagination?.total;
+  parts.push(
+    `# Search Results (${total !== undefined && total > dogs.length ? `${dogs.length} of ${total}` : dogs.length} dogs)`
+  );
   parts.push("");
 
   for (const [index, dog] of dogs.entries()) {
@@ -266,6 +275,8 @@ No dogs found matching your criteria.
     if (dog.age_text) details.push(`**Age:** ${dog.age_text}`);
     if (dog.sex) details.push(`**Sex:** ${dog.sex}`);
     if (dog.standardized_size) details.push(`**Size:** ${sizeLabel(dog.standardized_size)}`);
+    if (locationCountry(dog)) details.push(`**Currently in:** ${locationCountry(dog)}`);
+    if (listedOn(dog)) details.push(`**Listed:** ${listedOn(dog)}`);
 
     parts.push(details.join(" | "));
     parts.push("");
@@ -276,11 +287,12 @@ No dogs found matching your criteria.
     }
 
     if (dog.organization) {
-      parts.push(`**From:** ${dog.organization.name} (${dog.organization.country})`);
+      parts.push(`**Rescue:** ${dog.organization.name} (based in ${dog.organization.country})`);
     }
 
     parts.push(`**Details:** \`rescuedogs_get_dog_details(slug: "${dog.slug}")\``);
     parts.push(`**Adopt:** ${dog.adoption_url}`);
+    parts.push(`**Page:** ${dogPageUrl(dog)}`);
     parts.push("");
     parts.push("---");
     parts.push("");
@@ -290,9 +302,8 @@ No dogs found matching your criteria.
   if (pagination) {
     const start = pagination.offset + 1;
     const end = pagination.offset + dogs.length;
-    const hasMore = dogs.length === pagination.limit;
     parts.push(
-      `*Showing ${start}-${end}.${hasMore ? " More results available - increase offset to see more." : ""}*`
+      `*Showing ${start}-${end}${total !== undefined ? ` of ${total}` : ""}.${pagination.hasMore ? " More results available - increase offset to see more." : ""}*`
     );
     parts.push("");
   }
@@ -445,12 +456,24 @@ export function formatStatisticsMarkdown(stats: Statistics): string {
   parts.push("");
   parts.push(`- **Available Dogs:** ${stats.total_dogs.toLocaleString()}`);
   parts.push(`- **Rescue Organizations:** ${stats.total_organizations}`);
-  parts.push(`- **Countries Covered:** ${totalCountries}`);
+  parts.push(`- **Rescues Based In:** ${totalCountries} countries`);
   parts.push(`- **New This Week:** ${newThisWeek}`);
   parts.push("");
 
+  if (stats.dog_locations?.length) {
+    parts.push("## Where the Dogs Are");
+    parts.push("");
+    for (const { code, count } of stats.dog_locations) {
+      parts.push(`- **${code}:** ${count} dogs`);
+    }
+    const unknown =
+      stats.total_dogs - stats.dog_locations.reduce((sum, { count }) => sum + count, 0);
+    if (unknown > 0) parts.push(`- Not recorded: ${unknown} dogs`);
+    parts.push("");
+  }
+
   if (stats.countries.length > 0) {
-    parts.push("## Dogs by Country");
+    parts.push("## Dogs by the Rescue's Home Country");
     parts.push("");
     for (const country of stats.countries.slice(0, DISPLAY_LIMITS.MAX_STATS_COUNTRIES)) {
       parts.push(`- **${country.country}:** ${country.count} dogs`);
@@ -530,6 +553,22 @@ export function formatFilterCountsMarkdown(counts: FilterCountsResponse): string
     }
     if (sortedCountries.length > DISPLAY_LIMITS.MAX_FILTER_COUNTRIES) {
       parts.push(`- *...and ${sortedCountries.length - DISPLAY_LIMITS.MAX_FILTER_COUNTRIES} more countries*`);
+    }
+    parts.push("");
+  }
+
+  if (counts.location_country_options.length > 0) {
+    parts.push("## Where the Dogs Are (location_country)");
+    for (const opt of counts.location_country_options) {
+      parts.push(`- ${opt.label}: ${opt.count} dogs`);
+    }
+    parts.push("");
+  }
+
+  if (counts.organization_options.length > 0) {
+    parts.push("## Organizations (organization_id)");
+    for (const opt of counts.organization_options.slice(0, DISPLAY_LIMITS.MAX_FILTER_ORGANIZATIONS)) {
+      parts.push(`- ${opt.label} (${opt.value}): ${opt.count} dogs`);
     }
     parts.push("");
   }

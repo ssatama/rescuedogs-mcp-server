@@ -11,7 +11,7 @@ export function registerGetStatisticsTool(server: McpServer): void {
     {
       title: "Get platform statistics",
       description:
-        "Get platform-wide totals: how many rescue dogs are available, how many organizations list them, and dog counts per country; the markdown view also shows new listings this week and the largest organizations. Takes no filters. For counts under specific criteria use rescuedogs_get_filter_counts, and for per-rescue details rescuedogs_list_organizations.",
+        "Get platform-wide totals: how many rescue dogs are available, how many organizations list them, how many were listed this week, and dog counts by the country the dog is in and by the country its rescue is based in. Takes no filters. For counts under specific criteria use rescuedogs_get_filter_counts, and for per-rescue details rescuedogs_list_organizations.",
       inputSchema: GetStatisticsInputSchema,
       outputSchema: GetStatisticsOutputShape,
       annotations: {
@@ -33,16 +33,31 @@ export function registerGetStatisticsTool(server: McpServer): void {
           >();
 
         if (!stats) {
-          stats = await apiClient.getStatistics();
-          cacheService.setStatistics(stats);
+          const [totals, dog_locations] = await Promise.all([
+            apiClient.getStatistics(),
+            // An extra: the totals stand without it
+            apiClient.getLocationCounts(true).catch(() => undefined),
+          ]);
+          stats = { ...totals, dog_locations };
+          if (dog_locations) cacheService.setStatistics(stats);
         }
 
         const structured = {
           total_dogs: stats.total_dogs,
           total_organizations: stats.total_organizations,
+          new_this_week: stats.organizations.reduce((sum, org) => sum + org.new_this_week, 0),
+          ...(stats.dog_locations && {
+            dog_locations: stats.dog_locations.map(({ code, count }) => ({ country: code, count })),
+          }),
           countries: stats.countries.map((c) => ({
             country: c.country,
             count: c.count,
+          })),
+          organizations: stats.organizations.map((org) => ({
+            id: org.id,
+            name: org.name,
+            country: org.country,
+            dog_count: org.dog_count,
           })),
         };
 
@@ -51,11 +66,9 @@ export function registerGetStatisticsTool(server: McpServer): void {
           content: [
             {
               type: "text" as const,
-              // Unchanged from 2.0.0 - structuredContent is additive, so the
-              // text payload must not shift under existing consumers.
               text:
                 parsed.response_format === "json"
-                  ? JSON.stringify(stats, null, 2)
+                  ? JSON.stringify(structured)
                   : formatStatisticsMarkdown(stats),
             },
           ],

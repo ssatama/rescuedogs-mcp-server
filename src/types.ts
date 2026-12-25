@@ -172,6 +172,11 @@ interface CountryStats {
   count: number;
 }
 
+export interface LocationCount {
+  code: string;
+  count: number;
+}
+
 interface OrganizationStats {
   id: number;
   name: string;
@@ -189,10 +194,33 @@ interface OrganizationStats {
 }
 
 export interface Statistics {
+  /** Added from another endpoint; absent if that one failed */
+  dog_locations?: LocationCount[];
   total_dogs: number;
   total_organizations: number;
   countries: CountryStats[];
   organizations: OrganizationStats[];
+}
+
+/** API filters, by their query parameter names. */
+export interface DogFilters {
+  search?: string;
+  breed?: string;
+  primary_breed?: string;
+  breed_group?: string;
+  standardized_size?: string;
+  age_category?: string;
+  sex?: string;
+  energy_level?: string;
+  energy?: string;
+  home_type?: string;
+  experience_level?: string;
+  available_to_country?: string;
+  location_country?: string;
+  organization_id?: number;
+  good_with_kids?: boolean;
+  good_with_dogs?: boolean;
+  good_with_cats?: boolean;
 }
 
 interface FilterOption {
@@ -225,7 +253,6 @@ export interface FilterCountsResponse {
   organization_options: FilterOption[];
   location_country_options: FilterOption[];
   available_country_options: FilterOption[];
-  available_region_options: FilterOption[];
   lifestyle?: LifestyleCounts | null;
 }
 

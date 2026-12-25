@@ -59,19 +59,19 @@ export function registerListBreedsTool(server: McpServer): void {
           };
         }
 
-        // Totals describe the breeds actually returned. stats.total_dogs and
-        // stats.unique_breeds stay platform-wide even after the breed_group and
-        // min_count filters above, so reporting them here would contradict the
-        // list beside them.
-        const shown = stats.qualifying_breeds.slice(0, parsed.limit);
+        // Totals describe the breeds matching the filters above, of which limit
+        // may cut some from the list. stats.total_dogs and stats.unique_breeds
+        // stay platform-wide, so reporting them here would mislead.
+        const matching = stats.qualifying_breeds;
+        const shown = matching.slice(0, parsed.limit);
         const filters = [
           parsed.breed_group && `breed_group "${parsed.breed_group}"`,
           parsed.min_count && parsed.min_count > 1 && `min_count ${parsed.min_count}`,
         ].filter(Boolean);
         const filterLabel = filters.length > 0 ? filters.join(" and ") : undefined;
         const structured = {
-          total_dogs: shown.reduce((sum, b) => sum + b.count, 0),
-          unique_breeds: shown.length,
+          total_dogs: matching.reduce((sum, b) => sum + b.count, 0),
+          unique_breeds: matching.length,
           breeds: shown.map((b) => ({
             primary_breed: b.primary_breed,
             breed_slug: b.breed_slug,
@@ -90,7 +90,7 @@ export function registerListBreedsTool(server: McpServer): void {
               type: "text" as const,
               text:
                 parsed.response_format === "json"
-                  ? JSON.stringify(stats, null, 2)
+                  ? JSON.stringify({ ...stats, qualifying_breeds: shown })
                   : formatBreedStatsMarkdown(stats, parsed.limit, filterLabel),
             },
           ],

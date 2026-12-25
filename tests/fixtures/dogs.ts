@@ -287,7 +287,6 @@ export const mockFilterCounts: FilterCountsResponse = {
     { value: "UK", label: "United Kingdom", count: 1200 },
     { value: "DE", label: "Germany", count: 800 },
   ],
-  available_region_options: [],
   lifestyle: {
     good_with_kids: { count: 310, known: 900 },
     good_with_dogs: { count: 640, known: 1000 },

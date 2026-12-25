@@ -13,6 +13,8 @@ import type {
   Organization,
   BreedStats,
   BreedSuggestion,
+  DogFilters,
+  LocationCount,
   Statistics,
   FilterCountsResponse,
   ApiError,
@@ -21,7 +23,7 @@ import type {
 const REQUEST_TIMEOUT = 10000; // 10 seconds
 // One short try, for requests whose failure the caller can work around
 const SUGGEST_TIMEOUT = 3000;
-const QUICK_SEARCH_TIMEOUT = 6000;
+const QUICK_TIMEOUT = 6000;
 
 /** The API's error detail as text; a 422 lists one issue per bad parameter. */
 function detailText(detail: ApiError["detail"] | undefined): string | undefined {
@@ -133,63 +135,40 @@ class ApiClient {
     return new Error("An unexpected error occurred");
   }
 
-  async searchDogs(params: {
-    search?: string;
-    breed?: string;
-    primary_breed?: string;
-    breed_group?: string;
-    standardized_size?: string;
-    age_category?: string;
-    sex?: string;
-    energy_level?: string;
-    energy?: string;
-    home_type?: string;
-    experience_level?: string;
-    available_to_country?: string;
-    organization_id?: number;
-    good_with_kids?: boolean;
-    good_with_dogs?: boolean;
-    good_with_cats?: boolean;
-    sort?: string;
-    limit?: number;
-    offset?: number;
-  }, quick = false): Promise<Dog[]> {
-    // CRITICAL: Always filter for active, available dogs
-    const queryParams = new URLSearchParams();
-    queryParams.set("status", "available");
-    queryParams.set("availability_confidence", "high,medium");
-    // Otherwise a dog with no recorded age matches every age bucket
-    queryParams.set("age_known", "true");
-
-    if (params.search) queryParams.set("search", params.search);
-    if (params.breed) queryParams.set("breed", params.breed);
-    if (params.primary_breed) queryParams.set("primary_breed", params.primary_breed);
-    if (params.breed_group) queryParams.set("breed_group", params.breed_group);
-    if (params.standardized_size)
-      queryParams.set("standardized_size", params.standardized_size);
-    if (params.age_category) queryParams.set("age_category", params.age_category);
-    if (params.sex) queryParams.set("sex", params.sex);
-    if (params.energy_level) queryParams.set("energy_level", params.energy_level);
-    if (params.energy) queryParams.set("energy", params.energy);
-    if (params.home_type) queryParams.set("home_type", params.home_type);
-    if (params.experience_level)
-      queryParams.set("experience_level", params.experience_level);
-    if (params.available_to_country)
-      queryParams.set("available_to_country", params.available_to_country);
-    if (params.organization_id)
-      queryParams.set("organization_id", params.organization_id.toString());
-    // The API filters on true only and ignores false, so false is not sent
-    if (params.good_with_kids) queryParams.set("good_with_kids", "true");
-    if (params.good_with_dogs) queryParams.set("good_with_dogs", "true");
-    if (params.good_with_cats) queryParams.set("good_with_cats", "true");
-    if (params.sort) queryParams.set("sort", params.sort);
-    if (params.limit) queryParams.set("limit", params.limit.toString());
-    if (params.offset) queryParams.set("offset", params.offset.toString());
-
-    const url = `/api/animals/?${queryParams.toString()}`;
+  /** `quick` is one short try, for requests whose failure the caller can work around. */
+  private get<T>(url: string, quick: boolean): Promise<T> {
     return quick
-      ? this.request<Dog[]>({ method: "GET", url, timeout: QUICK_SEARCH_TIMEOUT }, false)
-      : this.request<Dog[]>({ method: "GET", url });
+      ? this.request<T>({ method: "GET", url, timeout: QUICK_TIMEOUT }, false)
+      : this.request<T>({ method: "GET", url });
+  }
+
+  /** Available dogs only, by the filters that searches and counts share. */
+  private filterParams(filters: DogFilters): URLSearchParams {
+    const queryParams = new URLSearchParams({
+      status: "available",
+      availability_confidence: "high,medium",
+      // Otherwise a dog with no recorded age matches every age bucket
+      age_known: "true",
+    });
+    for (const [name, value] of Object.entries(filters)) {
+      // Unset filters are dropped, and so is false: the API filters on true only
+      if (value) queryParams.set(name, String(value));
+    }
+    return queryParams;
+  }
+
+  async searchDogs({
+    sort,
+    limit,
+    offset,
+    ...filters
+  }: DogFilters & { sort?: string; limit?: number; offset?: number }, quick = false): Promise<Dog[]> {
+    const queryParams = this.filterParams(filters);
+    if (sort) queryParams.set("sort", sort);
+    if (limit) queryParams.set("limit", limit.toString());
+    if (offset) queryParams.set("offset", offset.toString());
+
+    return this.get<Dog[]>(`/api/animals/?${queryParams.toString()}`, quick);
   }
 
   async getDogBySlug(slug: string): Promise<Dog> {
@@ -235,67 +214,34 @@ class ApiClient {
     });
   }
 
-  async getFilterCounts(params?: {
-    search?: string;
-    breed?: string;
-    primary_breed?: string;
-    standardized_size?: string;
-    age_category?: string;
-    sex?: string;
-    available_to_country?: string;
-    good_with_kids?: boolean;
-    good_with_dogs?: boolean;
-    good_with_cats?: boolean;
-  }): Promise<FilterCountsResponse> {
-    const queryParams = new URLSearchParams();
-    queryParams.set("status", "available");
-    // Age counts must match what searchDogs returns for the same bucket
-    queryParams.set("age_known", "true");
-
-    if (params?.search) queryParams.set("search", params.search);
-    if (params?.breed) queryParams.set("breed", params.breed);
-    if (params?.primary_breed) queryParams.set("primary_breed", params.primary_breed);
-    if (params?.standardized_size)
-      queryParams.set("standardized_size", params.standardized_size);
-    if (params?.age_category) queryParams.set("age_category", params.age_category);
-    if (params?.sex) queryParams.set("sex", params.sex);
-    if (params?.available_to_country)
-      queryParams.set("available_to_country", params.available_to_country);
-    if (params?.good_with_kids) queryParams.set("good_with_kids", "true");
-    if (params?.good_with_dogs) queryParams.set("good_with_dogs", "true");
-    if (params?.good_with_cats) queryParams.set("good_with_cats", "true");
-
-    return this.request<FilterCountsResponse>({
-      method: "GET",
-      url: `/api/animals/meta/filter_counts?${queryParams.toString()}`,
-    });
+  /** Dogs per country they are in; dogs whose country is unknown are left out. */
+  async getLocationCounts(quick = false): Promise<LocationCount[]> {
+    const { countries } = await this.get<{ countries: LocationCount[] }>(
+      "/api/animals/stats/by-country",
+      quick
+    );
+    return countries;
   }
 
-  async getOrganizations(params?: {
-    country?: string;
-    active_only?: boolean;
-    limit?: number;
-    offset?: number;
-  }): Promise<Organization[]> {
-    const queryParams = new URLSearchParams();
-
-    if (params?.country) queryParams.set("country", params.country);
-    if (params?.active_only !== undefined)
-      queryParams.set("active_only", params.active_only.toString());
-    if (params?.limit) queryParams.set("limit", params.limit.toString());
-    if (params?.offset) queryParams.set("offset", params.offset.toString());
-
-    const url =
-      queryParams.toString().length > 0
-        ? `/api/organizations/?${queryParams.toString()}`
-        : "/api/organizations/";
-
-    return this.request<Organization[]>({
-      method: "GET",
-      url,
-    });
+  async getFilterCounts(filters: DogFilters = {}, quick = false): Promise<FilterCountsResponse> {
+    return this.get<FilterCountsResponse>(
+      `/api/animals/meta/filter_counts?${this.filterParams(filters).toString()}`,
+      quick
+    );
   }
 
+  async getOrganizations(
+    { active_only }: { active_only: boolean },
+    quick = false
+  ): Promise<Organization[]> {
+    // The API returns 20 unless told otherwise
+    const queryParams = new URLSearchParams({
+      active_only: active_only.toString(),
+      limit: "1000",
+    });
+
+    return this.get<Organization[]>(`/api/organizations/?${queryParams.toString()}`, quick);
+  }
 }
 
 export const apiClient = new ApiClient();

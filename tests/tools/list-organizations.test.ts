@@ -93,29 +93,29 @@ describe("rescuedogs_list_organizations handler", () => {
     expect(cacheService.getOrganizations).not.toHaveBeenCalled();
     expect(cacheService.setOrganizations).not.toHaveBeenCalled();
     expect(apiClient.getOrganizations).toHaveBeenCalledWith(
-      expect.objectContaining({ active_only: false, limit: 20 })
+      { active_only: false }
     );
   });
 
-  it("skips cache when country filter is provided", async () => {
-    vi.mocked(apiClient.getOrganizations).mockResolvedValue(mockOrgs);
+  it("filters the full list by the rescue's country and by where it adopts to", async () => {
+    vi.mocked(cacheService.getOrganizations).mockReturnValue([
+      { ...mockOrganization, name: "London", country: "UK", ships_to: ["UK"] },
+      { ...mockOrganization, name: "Sofia", country: "BG", ships_to: ["UK", "DE"] },
+      { ...mockOrganization, name: "Berlin", country: "DE", ships_to: ["DE", "AT"] },
+    ]);
+    const names = async (args: object) => {
+      const result = await getHandler("rescuedogs_list_organizations")({
+        ...args,
+        response_format: "json",
+      });
+      return JSON.parse(result.content[0]!.text!).map((o: { name: string }) => o.name);
+    };
 
-    const handler = getHandler("rescuedogs_list_organizations");
-    await handler({ country: "ES" });
-
-    expect(cacheService.getOrganizations).not.toHaveBeenCalled();
-    expect(cacheService.setOrganizations).not.toHaveBeenCalled();
-  });
-
-  it('normalizes country "GB" to "UK" for API call', async () => {
-    vi.mocked(apiClient.getOrganizations).mockResolvedValue(mockOrgs);
-
-    const handler = getHandler("rescuedogs_list_organizations");
-    await handler({ country: "GB" });
-
-    expect(apiClient.getOrganizations).toHaveBeenCalledWith(
-      expect.objectContaining({ country: "UK" })
-    );
+    expect(await names({ country: "GB" })).toEqual(["London"]);
+    expect(await names({ adoptable_to_country: "gb" })).toEqual(["London", "Sofia"]);
+    expect(await names({ country: "DE", adoptable_to_country: "AT" })).toEqual(["Berlin"]);
+    // limit applies after the filters
+    expect(await names({ adoptable_to_country: "AT", limit: 1 })).toEqual(["Berlin"]);
   });
 
   it("passes active_only default of true", async () => {
