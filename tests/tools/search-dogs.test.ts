@@ -90,6 +90,17 @@ describe("rescuedogs_search_dogs handler", () => {
     expect(result.content[0]!.text).toContain("closest: Siberian Husky, Sussex Spaniel");
   });
 
+  it("blames the lookup, not the breed, when the lookup is down", async () => {
+    vi.mocked(cacheService.getOrganizations).mockReturnValue([mockOrganization]);
+    vi.mocked(apiClient.suggestBreeds).mockRejectedValue(new Error("Server error"));
+
+    const handler = getHandler("rescuedogs_search_dogs");
+    const result = await handler({ breed: "Golden Retriever", query: "Luna" });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toContain("Breed lookup is unavailable");
+  });
+
   it("asks for one breed when an ambiguous breed comes with a query", async () => {
     vi.mocked(cacheService.getOrganizations).mockReturnValue([mockOrganization]);
     vi.mocked(apiClient.suggestBreeds).mockResolvedValue([

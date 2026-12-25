@@ -65,7 +65,7 @@ async function suggestBreeds(key: string): Promise<BreedSuggestion[]> {
  */
 export async function resolveBreed(
   requested: string
-): Promise<{ match: BreedMatch; filter: BreedFilter }> {
+): Promise<{ match: BreedMatch; filter: BreedFilter; lookupFailed?: true }> {
   const key = normalizeBreed(requested);
   let suggestions: BreedSuggestion[];
   try {
@@ -79,6 +79,7 @@ export async function resolveBreed(
         note: `Breed lookup is unavailable right now, so this is a text search for "${requested}" in dogs' breeds and names. There may be more; try again later.`,
       },
       filter: { search: requested.trim() },
+      lookupFailed: true,
     };
   }
 

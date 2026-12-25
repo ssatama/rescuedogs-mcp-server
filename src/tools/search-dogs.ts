@@ -91,6 +91,11 @@ export function registerSearchDogsTool(server: McpServer): void {
         const breed = parsed.breed ? await resolveBreed(parsed.breed) : undefined;
         if (breed?.filter.search && searchQuery) {
           // Both need the API's one text search
+          if (breed.lookupFailed) {
+            throw new Error(
+              "Breed lookup is unavailable right now, so breed and query can't be combined. Try again later, or leave one of them out."
+            );
+          }
           throw new Error(
             `"${parsed.breed}" can't be matched to one listed breed, so it needs the text search that query already uses. Set breed to a listed name${
               breed.match.similar.length > 0 ? ` (closest: ${breed.match.similar.join(", ")})` : ""
