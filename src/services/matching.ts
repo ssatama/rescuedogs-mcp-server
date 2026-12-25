@@ -1,4 +1,5 @@
 import { apiClient } from "./api-client.js";
+import { compatibilityLabel } from "./formatters.js";
 import { assessedProfile } from "./profile.js";
 import {
   ENERGY_PREFERENCE,
@@ -21,33 +22,26 @@ interface MatchedDog {
   notes: string[];
 }
 
+interface Candidate extends MatchedDog {
+  /** Compared left to right; lower is better. */
+  rank: number[];
+}
+
 interface Matches {
   matches: MatchedDog[];
-  /** A search failed after others had found dogs, so there may be more. */
+  /** A search failed, so there may be more or better matches. */
   incomplete: boolean;
 }
 
-// All dogs that may suit an apartment (46 in December 2026), so that the
-// confirmed ones can go before the guesses
-const APARTMENT_PAGE = 100;
+// More than are shown, so that the best of them can go first. It covers every
+// dog the API lists for an apartment (46 in December 2026).
+const PAGE = 50;
 
-const HOME_NOTES = {
-  unknown: "not known whether an apartment suits",
-  house_preferred: "a house is preferred over an apartment",
-};
-
-function notesFor(dog: Dog, energy: string, home_type: string | undefined, ideal: string): string[] {
-  const profile = assessedProfile(dog.dog_profiler_data);
-  const notes: string[] = [];
-  if (energy !== ideal) {
-    const actual = profile?.energy_level ?? energy;
-    notes.push(`${actual.replace("_", " ")} energy rather than ${ideal.replace("_", " ")}`);
-  }
-  // The API filters on home type even where it is only a guess
-  if (home_type && !profile?.home_type) notes.push(HOME_NOTES.unknown);
-  else if (home_type === "house_preferred") notes.push(HOME_NOTES.house_preferred);
-  return notes;
-}
+const HOUSEHOLD = [
+  ["good_with_kids", "good_with_children", "children"],
+  ["good_with_dogs", "good_with_dogs", "other dogs"],
+  ["good_with_cats", "good_with_cats", "cats"],
+] as const;
 
 /** Takes from each list in turn, so no one list crowds out the rest. */
 function interleave<T>(lists: T[][]): T[] {
@@ -66,45 +60,101 @@ export async function findMatches(
   required: SearchParams,
   limit: number
 ): Promise<Matches> {
-  const energies = ENERGY_PREFERENCE[activity_level]!;
+  // The energy filter leaves out dogs whose level isn't known, over a third of
+  // them. The search without one picks those up.
+  const energies = [...ENERGY_PREFERENCE[activity_level]!, undefined];
+  const levels = EXPERIENCE_ACCEPTED[experience]!;
   // Only an apartment narrows the choice. house_required is left out there.
   const homes = living_situation === "apartment" ? ["apartment_ok", "house_preferred"] : [undefined];
+
   const matches: MatchedDog[] = [];
   const seen = new Set<number>();
+  let failure: PromiseRejectedResult | undefined;
 
   for (const home_type of homes) {
-    // Dogs whose apartment_ok is only a guess, after those where it is known
-    const guesses: MatchedDog[] = [];
-    for (const energy of energies) {
-      let pages: Dog[][];
-      try {
-        pages = await Promise.all(
-          EXPERIENCE_ACCEPTED[experience]!.map((experience_level) =>
+    const candidates: Candidate[] = [];
+    // Together, as one after another could outlast the client's patience
+    const results = await Promise.all(
+      energies.map((energy) =>
+        Promise.allSettled(
+          levels.map((experience_level) =>
             apiClient.searchDogs({
               ...required,
               ...energyFilter(energy),
               home_type,
               experience_level,
-              limit: home_type === "apartment_ok" ? APARTMENT_PAGE : limit,
+              limit: PAGE,
             })
           )
-        );
-      } catch (error) {
-        const found = [...matches, ...guesses];
-        if (found.length === 0) throw error;
-        return { matches: found.slice(0, limit), incomplete: true };
-      }
-      for (const dog of interleave(pages)) {
-        if (seen.has(dog.id)) continue;
+        )
+      )
+    );
+    for (const [i, pages] of results.entries()) {
+      failure ??= pages.find((page) => page.status === "rejected");
+      const found = pages.map((page) => (page.status === "fulfilled" ? page.value : []));
+      for (const dog of interleave(found)) {
+        const candidate = assess(dog, energies, i, home_type, required);
+        if (!candidate || seen.has(dog.id)) continue;
         seen.add(dog.id);
-        const match = { dog, notes: notesFor(dog, energy, home_type, energies[0]!) };
-        const guessed = home_type === "apartment_ok" && match.notes.includes(HOME_NOTES.unknown);
-        (guessed ? guesses : matches).push(match);
+        candidates.push(candidate);
       }
-      if (matches.length >= limit) break;
     }
-    matches.push(...guesses);
+    candidates.sort((a, b) => {
+      const differs = a.rank.findIndex((value, i) => value !== b.rank[i]);
+      return differs === -1 ? 0 : a.rank[differs]! - b.rank[differs]!;
+    });
+    matches.push(...candidates.map(({ dog, notes }) => ({ dog, notes })));
     if (matches.length >= limit) break;
   }
-  return { matches: matches.slice(0, limit), incomplete: false };
+
+  if (failure && matches.length === 0) throw failure.reason;
+  return { matches: matches.slice(0, limit), incomplete: failure !== undefined };
+}
+
+/** How well a dog fits, or undefined if its energy is known not to. */
+function assess(
+  dog: Dog,
+  energies: ReadonlyArray<string | undefined>,
+  energyIndex: number,
+  home_type: string | undefined,
+  required: SearchParams
+): Candidate | undefined {
+  const profile = assessedProfile(dog.dog_profiler_data);
+  const readable = (level: string) => level.replace("_", " ");
+  const ideal = readable(energies[0]!);
+  const energy = profile?.energy_level;
+
+  const energyNotes: string[] = [];
+  if (energies[energyIndex] === undefined) {
+    // Known levels have a search of their own, or don't suit
+    if (energy) return undefined;
+    energyNotes.push("energy level not known");
+  } else if (energyIndex > 0) {
+    energyNotes.push(`${readable(energy ?? energies[energyIndex]!)} energy rather than ${ideal}`);
+  }
+
+  // The API's filters also pass a qualified yes, such as "older_children"
+  const householdNotes = HOUSEHOLD.flatMap(([filter, field, who]) => {
+    const answer = profile?.[field];
+    if (!required[filter] || answer === "yes") return [];
+    return [`${who}: ${compatibilityLabel(answer)?.toLowerCase() ?? "not known"}`];
+  });
+
+  // The API filters on home type even where it is only a guess
+  const homeUnknown = home_type !== undefined && !profile?.home_type;
+  const homeNotes = homeUnknown
+    ? ["not known whether an apartment suits"]
+    : home_type === "house_preferred"
+      ? ["a house is preferred over an apartment"]
+      : [];
+
+  return {
+    dog,
+    notes: [...householdNotes, ...energyNotes, ...homeNotes],
+    rank: [
+      home_type === "apartment_ok" && homeUnknown ? 1 : 0,
+      householdNotes.length,
+      energyIndex,
+    ],
+  };
 }

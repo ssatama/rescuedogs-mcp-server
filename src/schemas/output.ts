@@ -135,7 +135,7 @@ export const MatchPreferencesOutputShape = {
   incomplete: z
     .boolean()
     .optional()
-    .describe("true when part of the search failed, so there may be more matches"),
+    .describe("true when part of the search failed, so there may be more or better matches"),
   matched_criteria: z
     .object({
       home_type: z

@@ -113,21 +113,21 @@ export const COMPATIBILITY_LABELS: Readonly<Record<Compatibility, string | null>
   unknown: null,
 };
 
-function formatCompatibility(data: DogProfilerData): string[] {
-  const label = (v: string | null | undefined): string | null => {
-    if (!v) return null;
-    if (Object.hasOwn(COMPATIBILITY_LABELS, v)) {
-      return COMPATIBILITY_LABELS[v as Compatibility];
-    }
-    const text = v.replace(/_/g, " ");
-    return text.charAt(0).toUpperCase() + text.slice(1);
-  };
+export function compatibilityLabel(value: string | null | undefined): string | null {
+  if (!value) return null;
+  if (Object.hasOwn(COMPATIBILITY_LABELS, value)) {
+    return COMPATIBILITY_LABELS[value as Compatibility];
+  }
+  const text = value.replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
+function formatCompatibility(data: DogProfilerData): string[] {
   return (
     [
-      ["Children", label(data.good_with_children)],
-      ["Dogs", label(data.good_with_dogs)],
-      ["Cats", label(data.good_with_cats)],
+      ["Children", compatibilityLabel(data.good_with_children)],
+      ["Dogs", compatibilityLabel(data.good_with_dogs)],
+      ["Cats", compatibilityLabel(data.good_with_cats)],
     ] as const
   )
     .filter(([, v]) => v !== null)

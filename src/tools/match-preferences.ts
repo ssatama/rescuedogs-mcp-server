@@ -19,7 +19,7 @@ export function registerMatchPreferencesTool(server: McpServer): void {
     {
       title: "Match dogs to lifestyle",
       description:
-        "Find dogs for an adopter who describes their lifestyle rather than concrete criteria: living situation, activity level and dog experience, optionally children, other dogs, cats and the country they live in. Children, pets, country and experience are strict: only dogs recorded as suitable are returned, and owners also see dogs that need less experience than they have. Energy and an apartment home are preferences: the best matches come first, then the closest others, each with match_notes on what differs. Returns up to 20 dogs (default 5) with no pagination. To page through results or set exact filters, use rescuedogs_search_dogs.",
+        "Find dogs for an adopter who describes their lifestyle rather than concrete criteria: living situation, activity level and dog experience, optionally children, other dogs, cats and the country they live in. Children, pets, country and experience are strict: only dogs recorded as suitable are returned, with a match_note on a qualified yes such as older children only, and owners also see dogs that need less experience than they have. Energy and an apartment home are preferences: the best matches come first, then the closest others and dogs whose energy level isn't known, each with match_notes on what differs. Returns up to 20 dogs (default 5) with no pagination. To page through results or set exact filters, use rescuedogs_search_dogs.",
       inputSchema: MatchPreferencesInputSchema,
       outputSchema: MatchPreferencesOutputShape,
       annotations: {
@@ -132,7 +132,7 @@ ${compatibilityLines}
           text:
             header +
             (incomplete
-              ? "*Part of the search failed, so there may be more matches. Try again in a moment.*\n\n"
+              ? "*Part of the search failed, so there may be more or better matches. Try again in a moment.*\n\n"
               : "") +
             formatDogsListMarkdown(
               dogs,

@@ -12,8 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `rescuedogs_match_preferences` ranks dogs instead of applying every answer as
   an exact filter, which left 17 of the 36 combinations without a single dog.
   Energy and an apartment home are now preferences, with `match_notes` on dogs
-  that fall short. Children, pets, country and experience stay strict, and
-  owners also see dogs that need less experience than they have. The
+  that fall short. Children, pets, country and experience stay strict, with a
+  note on a qualified yes such as older children only, and owners also see dogs
+  that need less experience than they have. If part of the search fails, the
+  dogs found are returned with `incomplete: true`. The
   `matched_criteria` levels are now lists, best first.
 
 ### Fixed
