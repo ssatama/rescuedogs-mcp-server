@@ -172,7 +172,8 @@ Find dogs for an adopter who describes their lifestyle. Children, pets, country
 and experience are strict, and owners also see dogs that need less experience
 than they have. Energy and an apartment home are preferences: the best matches
 come first, then the closest others and dogs whose energy level isn't known,
-each saying what differs. `incomplete` is true when part of the search failed. Use
+each saying what differs. Dogs that need a house or a yard are left out for an
+apartment. `incomplete` is true when part of the search failed. Use
 `rescuedogs_search_dogs` for exact filters or to page through results.
 
 ```

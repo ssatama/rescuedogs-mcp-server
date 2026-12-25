@@ -8,6 +8,7 @@ const GUESS_CONFIDENCE = 0.5;
 const ASSESSED_FIELDS = [
   "energy_level",
   "home_type",
+  "yard_required",
   "experience_level",
   "sociability",
   "trainability",

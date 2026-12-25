@@ -35,9 +35,9 @@ interface Matches {
 
 // Enough when the API's filters alone decide the order
 const PAGE = 50;
-// The API's maximum, for when the order depends on answers it can't filter on.
-// The largest such list is the 872 dogs good with dogs (December 2026).
-const ALL = 1000;
+// For when the order depends on an answer the API can't filter on: covers the
+// largest such list, 211 medium-energy dogs good with children (December 2026)
+const WIDE_PAGE = 250;
 
 /** Takes from each list in turn, so no one list crowds out the rest. */
 function interleave<T>(lists: T[][]): T[] {
@@ -60,22 +60,22 @@ export async function findMatches(
   const apartment = living_situation === "apartment";
   // Only an apartment narrows the choice. house_required is left out there.
   const homes = apartment ? ["apartment_ok", "house_preferred"] : [undefined];
-  const household = required.good_with_kids || required.good_with_dogs || required.good_with_cats;
 
   const searches = homes.flatMap((home_type) => {
-    // The API can't tell a plain yes from a qualified one, or a known apartment
-    // dog from a guessed one, so rank all of those rather than its first few
-    const rankAll = household || home_type === "apartment_ok";
+    // Few enough to fetch whatever their energy, to tell known from guessed
+    const fewDogs = home_type === "apartment_ok";
     // The energy filter leaves out dogs whose level isn't known, over a third
     // of them. The search without one picks those up.
-    const energies = rankAll ? [undefined] : [...suitable, undefined];
+    const energies = fewDogs ? [undefined] : [...suitable, undefined];
     return energies.flatMap((energy) =>
       EXPERIENCE_ACCEPTED[experience]!.map((experience_level) => ({
         ...required,
         ...energyFilter(energy),
         home_type,
         experience_level,
-        limit: rankAll ? ALL : PAGE,
+        // Most dogs good with children suit older ones only, and the API can't
+        // put the plain yes first
+        limit: fewDogs || (required.good_with_kids && energy) ? WIDE_PAGE : PAGE,
       }))
     );
   });
@@ -112,6 +112,9 @@ function assess(
 
   const readable = (level: string) => level.replace("_", " ");
   const profile = assessedProfile(dog.dog_profiler_data);
+  // House_preferred includes dogs that can't do without a yard
+  if (apartment && profile?.yard_required) return undefined;
+
   const energy = profile?.energy_level;
   // As in the API's "high" band, a very_high dog suits where a high one does
   const level = energy === "very_high" && !suitable.includes(energy) ? "high" : energy;

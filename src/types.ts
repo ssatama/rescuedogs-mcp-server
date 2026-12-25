@@ -52,6 +52,7 @@ export interface DogProfilerData {
   medical_needs?: string | null;
   energy_level?: EnergyLevel | null;
   home_type?: HomeType | null;
+  yard_required?: boolean | null;
   experience_level?: ExperienceLevel | null;
   sociability?: string | null;
   trainability?: string | null;

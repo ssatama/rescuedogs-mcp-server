@@ -176,8 +176,8 @@ describe("rescuedogs_match_preferences handler", () => {
     const input = { ...baseInput, living_situation: "rural", has_children: true };
     const dogs = structuredDogs(await handler(input));
 
-    // All of them, as the API can't put the plain yes first
-    expect(searches()).toEqual([expect.objectContaining({ limit: 1000 })]);
+    // A wide page, as the API can't put the plain yes first
+    expect(searches()[0]).toMatchObject({ energy_level: "medium", limit: 250 });
     expect(dogs.map((d) => d.slug)).toEqual([mockDog2.slug, mockDog.slug]);
     expect(dogs[0]).not.toHaveProperty("match_notes");
     expect(dogs[1]!.match_notes).toEqual([expect.stringMatching(/^children: older children/)]);
@@ -240,6 +240,18 @@ describe("rescuedogs_match_preferences handler", () => {
     const result = await handler({ ...baseInput, has_other_dogs: true });
 
     expect(structuredDogs(result)).toEqual([]);
+  });
+
+  it("leaves out dogs that need a yard for an apartment only", async () => {
+    const needsYard = withEnergy(mockDog2, "medium");
+    needsYard.dog_profiler_data!.yard_required = true;
+    vi.mocked(apiClient.searchDogs).mockResolvedValue([needsYard]);
+
+    const handler = getHandler("rescuedogs_match_preferences");
+
+    expect(structuredDogs(await handler(baseInput))).toEqual([]);
+    const rural = await handler({ ...baseInput, living_situation: "rural" });
+    expect(structuredDogs(rural)).toHaveLength(1);
   });
 
   it("shows house_preferred dogs when an apartment search fails", async () => {
