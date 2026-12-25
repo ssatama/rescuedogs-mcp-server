@@ -136,7 +136,7 @@ class ApiClient {
   }
 
   /** `quick` is one short try, for requests whose failure the caller can work around. */
-  private get<T>(url: string, quick: boolean): Promise<T> {
+  private get<T>(url: string, quick = false): Promise<T> {
     return quick
       ? this.request<T>({ method: "GET", url, timeout: QUICK_TIMEOUT }, false)
       : this.request<T>({ method: "GET", url });
@@ -230,17 +230,14 @@ class ApiClient {
     );
   }
 
-  async getOrganizations(
-    { active_only }: { active_only: boolean },
-    quick = false
-  ): Promise<Organization[]> {
+  async getOrganizations({ active_only }: { active_only: boolean }): Promise<Organization[]> {
     // The API returns 20 unless told otherwise
     const queryParams = new URLSearchParams({
       active_only: active_only.toString(),
       limit: "1000",
     });
 
-    return this.get<Organization[]>(`/api/organizations/?${queryParams.toString()}`, quick);
+    return this.get<Organization[]>(`/api/organizations/?${queryParams.toString()}`);
   }
 }
 

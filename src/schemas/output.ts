@@ -134,7 +134,7 @@ const MatchNotesSchema = z.array(z.string()).optional();
 export const SearchDogsOutputShape = {
   note: z.string().optional().describe("How the query was read, when that is in doubt"),
   breed_match: BreedMatchSchema,
-  total: z.number().int().optional().describe("Dogs matching the search"),
+  total: z.number().int().optional().describe("Dogs matching the search; absent if they couldn't be counted in time"),
   count: z.number().int().describe("Dogs returned by this call"),
   has_more: z.boolean().describe("Whether increasing offset may return more"),
   dogs: z.array(

@@ -19,7 +19,7 @@ import {
   normalizeSize,
 } from "../utils/mappings.js";
 import { within } from "../utils/within.js";
-import { DISPLAY_LIMITS, EXTRA_GRACE_MS } from "../constants.js";
+import { DISPLAY_LIMITS, COUNT_GRACE_MS } from "../constants.js";
 
 function normalizeOrgName(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, " ");
@@ -78,9 +78,7 @@ export function registerSearchDogsTool(server: McpServer): void {
           let orgs = cacheService.getOrganizations<Organization[]>();
           if (!orgs) {
             // Without the list, the query is still a valid text search, but say so
-            orgs = await apiClient
-              .getOrganizations({ active_only: true }, true)
-              .catch(() => undefined);
+            orgs = await apiClient.getOrganizations({ active_only: true }).catch(() => undefined);
             if (orgs) cacheService.setOrganizations(orgs);
             else
               note = `Rescue names could not be checked just now, so "${searchQuery}" was searched as text. If it is a rescue's name, try again in a moment.`;
@@ -129,9 +127,6 @@ export function registerSearchDogsTool(server: McpServer): void {
           good_with_dogs: parsed.good_with_dogs,
           good_with_cats: parsed.good_with_cats,
         };
-        const counts = getFilterCounts(filters, true);
-        // Handled below, once the search is done
-        counts.catch(() => undefined);
         // One more than asked for shows whether there is a next page
         const found = await apiClient.searchDogs({
           ...filters,
@@ -141,12 +136,15 @@ export function registerSearchDogsTool(server: McpServer): void {
         });
         const dogs = found.slice(0, parsed.limit);
         const has_more = found.length > parsed.limit;
-        // An extra, so the finished search waits only a moment for it. It can be
-        // a few minutes old, so what the page itself shows wins.
-        let total = (await within(counts, EXTRA_GRACE_MS))?.total;
         const seen = parsed.offset + found.length;
-        if (!has_more && (found.length > 0 || parsed.offset === 0)) total = seen;
-        else if (total !== undefined && has_more) total = Math.max(total, seen);
+        const seenAll = !has_more && (found.length > 0 || parsed.offset === 0);
+        // Counting is slower than searching, so only when the page can't tell.
+        // Counts can be a few minutes old, so there are at least those seen here.
+        const counted = seenAll
+          ? undefined
+          : (await within(getFilterCounts(filters, true), COUNT_GRACE_MS))?.total;
+        const total =
+          seenAll ? seen : counted !== undefined && has_more ? Math.max(counted, seen) : counted;
 
         const notes = dogs.map((dog) => [...householdNotes(dog, parsed), ...homeNotes(dog, parsed)]);
         const withNotes = <T extends object>(project: (dog: Dog) => T) =>

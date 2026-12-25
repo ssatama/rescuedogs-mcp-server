@@ -243,6 +243,15 @@ describe("rescuedogs_search_dogs handler", () => {
     expect(result.content[0]!.text).toContain("Set breed to a listed name");
   });
 
+  it("does not count when the page shows every match", async () => {
+    vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog, mockDog2]);
+
+    const result = await getHandler("rescuedogs_search_dogs")({ limit: 2 });
+
+    expect(result.structuredContent).toMatchObject({ total: 2, has_more: false });
+    expect(apiClient.getFilterCounts).not.toHaveBeenCalled();
+  });
+
   it("does not wait long for a slow total", async () => {
     vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog, mockDog2]);
     vi.mocked(apiClient.getFilterCounts).mockReturnValue(new Promise(() => {}));
@@ -250,7 +259,7 @@ describe("rescuedogs_search_dogs handler", () => {
     const started = Date.now();
     const result = await getHandler("rescuedogs_search_dogs")({ limit: 1 });
 
-    expect(Date.now() - started).toBeLessThan(2000);
+    expect(Date.now() - started).toBeLessThan(4000);
     expect(result.structuredContent).toMatchObject({ count: 1, has_more: true });
   });
 
@@ -441,7 +450,7 @@ describe("rescuedogs_search_dogs handler", () => {
 
     expect(apiClient.getOrganizations).toHaveBeenCalledWith({
       active_only: true,
-    }, true);
+    });
     expect(cacheService.setOrganizations).toHaveBeenCalled();
     expect(apiClient.searchDogs).toHaveBeenCalledWith(
       expect.objectContaining({ organization_id: 1 })

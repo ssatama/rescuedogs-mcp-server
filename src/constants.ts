@@ -62,5 +62,7 @@ export const RATE_LIMITS = {
 // Wait before trying a failed API request once more
 export const RETRY_DELAY_MS = 1000;
 
-// How long a finished answer waits for something it can do without
+// How long a finished answer waits for something it can do without. Counting
+// the dogs for a profile filter takes the API up to 2.6 seconds.
 export const EXTRA_GRACE_MS = 1000;
+export const COUNT_GRACE_MS = 3000;
