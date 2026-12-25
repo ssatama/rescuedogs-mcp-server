@@ -330,7 +330,7 @@ export const GetAdoptionGuideInputSchema = z
       .string()
       .optional()
       .describe(
-        "ISO code of the adopter's country. GB (or UK), IE, DE and FR add country-specific rules; other codes return the general guide only"
+        "ISO code of the adopter's country. GB (or UK), IE, DE, FR and CH add country-specific rules; other codes return the general guide only"
       ),
   })
   .strict();

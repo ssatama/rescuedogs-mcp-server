@@ -21,8 +21,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   qualified or guessed answer: "older children only" for `good_with_kids`, or a
   `home_type` that isn't really known (27 of 46 `apartment_ok` dogs).
 
+### Added
+
+- `rescuedogs_get_adoption_guide` has entry rules for Switzerland (`CH`).
+
 ### Fixed
 
+- The adoption guide describes the right import rules. Rehoming a dog across a
+  border is a commercial import, not pet travel, in Great Britain, the EU and
+  Switzerland. It now covers approved importers and *Brucella canis* tests for
+  Romania, entry into the EU from countries outside it, tapeworm treatment,
+  Germany's import ban on dangerous breeds and France's on category 1 dogs, and
+  links the official sources. Costs and timelines match the guide on
+  rescuedogs.me.
 - Profile answers the AI profiler only guessed (confidence 0.5 or lower) are
   left out, as on rescuedogs.me. About a third of dogs showed a guessed energy
   level and nearly half a guessed experience level.
