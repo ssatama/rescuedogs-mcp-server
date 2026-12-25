@@ -3,6 +3,9 @@ export const API_BASE_URL =
 
 export const CHARACTER_LIMIT = 25000;
 
+/** The most breeds the API suggests at once. */
+export const MAX_BREED_SUGGESTIONS = 10;
+
 export const CACHE_TTL = {
   BREEDS: 10 * 60 * 1000, // 10 minutes
   STATISTICS: 10 * 60 * 1000, // 10 minutes

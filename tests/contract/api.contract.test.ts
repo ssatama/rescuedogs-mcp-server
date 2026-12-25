@@ -11,6 +11,8 @@
  */
 import { describe, it, expect, beforeAll } from "vitest";
 import { apiClient } from "../../src/services/api-client.js";
+import { resolveBreed } from "../../src/services/breed-resolver.js";
+import { BREED_GROUPS } from "../../src/schemas/index.js";
 import { COMPATIBILITY_LABELS } from "../../src/services/formatters.js";
 import type { Dog } from "../../src/types.js";
 
@@ -99,6 +101,57 @@ describe("live API contract", () => {
       const stats = await apiClient.getBreedStats();
       expect(Array.isArray(stats.qualifying_breeds)).toBe(true);
       expect(typeof stats.total_dogs).toBe("number");
+    },
+    TIMEOUT
+  );
+
+  it(
+    "searching a listed breed finds the dogs the breed list counts",
+    async () => {
+      const { qualifying_breeds } = await apiClient.getBreedStats();
+      const listed = qualifying_breeds.filter((b) => b.primary_breed !== "Mixed Breed").slice(0, 5);
+      expect(listed.length).toBe(5);
+
+      await Promise.all(
+        listed.map(async ({ primary_breed, count }) => {
+          const { match, filter } = await resolveBreed(primary_breed);
+          expect(match.matched).toBe(primary_breed);
+          const { total } = await apiClient.getFilterCounts(filter);
+          // The two answers are cached apart, so allow for a scrape in between
+          expect(total, primary_breed).toBeGreaterThanOrEqual(Math.floor(count * 0.8));
+        })
+      );
+    },
+    TIMEOUT
+  );
+
+  it(
+    "synonyms and partial names find the breed's dogs",
+    async () => {
+      expect((await resolveBreed("GSD")).match.matched).toBe("German Shepherd Dog");
+      for (const [typed, breed] of [
+        ["Labrador", "Labrador Retriever"],
+        ["Mixed", "Mixed Breed"],
+      ] as const) {
+        const { match, filter } = await resolveBreed(typed);
+        expect(match.similar).toContain(breed);
+        const [found, listed] = await Promise.all([
+          apiClient.getFilterCounts(filter),
+          apiClient.getFilterCounts({ primary_breed: breed }),
+        ]);
+        expect(found.total, typed).toBeGreaterThanOrEqual(listed.total!);
+      }
+    },
+    TIMEOUT
+  );
+
+  it(
+    "breed groups are the ones the search schema accepts",
+    async () => {
+      const { breed_groups } = await apiClient.getBreedStats();
+      for (const { name } of breed_groups) {
+        expect([...BREED_GROUPS, "Unknown"]).toContain(name);
+      }
     },
     TIMEOUT
   );

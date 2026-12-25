@@ -57,6 +57,8 @@ export interface PublicOrganization {
 export interface PublicDog {
   slug: string;
   name: string;
+  available: boolean;
+  status?: string;
   breed?: string;
   breed_group?: string;
   age_text?: string;
@@ -104,6 +106,19 @@ function toPublicProfile(profile: DogProfilerData): PublicProfile | undefined {
   return Object.keys(projected).length > 0 ? projected : undefined;
 }
 
+/**
+ * Whether the dog can still be adopted, by the rule the API's lists use. The
+ * dog endpoint also answers for delisted dogs, whose record and adoption link
+ * otherwise look the same.
+ */
+export function isAvailable(dog: Dog): boolean {
+  return (
+    dog.status === "available" &&
+    dog.active !== false &&
+    dog.availability_confidence !== "low"
+  );
+}
+
 // The numeric id is deliberately absent: slug is the handle every tool takes.
 //
 // Required fields are set outside compact(): compact strips nullish values, so
@@ -115,7 +130,9 @@ export function toPublicDog(dog: Dog): PublicDog {
     slug: dog.slug,
     name: dog.name,
     adoption_url: dog.adoption_url,
+    available: isAvailable(dog),
     ...compact({
+      status: dog.status ?? undefined,
       breed: dog.standardized_breed ?? dog.breed ?? undefined,
       breed_group: dog.breed_group ?? undefined,
       age_text: dog.age_text ?? undefined,

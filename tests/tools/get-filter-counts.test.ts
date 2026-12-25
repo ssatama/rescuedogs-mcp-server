@@ -5,6 +5,7 @@ import { mockFilterCounts } from "../fixtures/dogs.js";
 vi.mock("../../src/services/api-client.js", () => ({
   apiClient: {
     getFilterCounts: vi.fn(),
+    suggestBreeds: vi.fn(),
   },
 }));
 
@@ -12,6 +13,8 @@ vi.mock("../../src/services/cache-service.js", () => ({
   cacheService: {
     getFilterCounts: vi.fn(),
     setFilterCounts: vi.fn(),
+    getBreedSuggestions: vi.fn(),
+    setBreedSuggestions: vi.fn(),
   },
 }));
 
@@ -69,6 +72,25 @@ describe("rescuedogs_get_filter_counts handler", () => {
         sex: "Male",
       })
     );
+  });
+
+  it("counts the same breed a search would filter on", async () => {
+    vi.mocked(cacheService.getFilterCounts).mockReturnValue(undefined);
+    vi.mocked(apiClient.getFilterCounts).mockResolvedValue(mockFilterCounts);
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue([
+      { name: "Labrador Retriever", slug: "labrador-retriever", count: 39, matched_synonym: "lab" },
+    ]);
+
+    const handler = getHandler("rescuedogs_get_filter_counts");
+    const result = await handler({ current_filters: { breed: "Lab" } });
+
+    expect(apiClient.getFilterCounts).toHaveBeenCalledWith(
+      expect.objectContaining({ primary_breed: "Labrador Retriever" })
+    );
+    expect(result.structuredContent).toMatchObject({
+      breed_match: { matched: "Labrador Retriever" },
+    });
+    expect(result.content[0]!.text).toContain("**Labrador Retriever**");
   });
 
   it('counts "Tiny" as "Small", the one size scale the API uses', async () => {

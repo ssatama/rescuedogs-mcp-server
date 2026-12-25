@@ -33,7 +33,7 @@ describe("ApiClient", () => {
       mockRequest.mockResolvedValue({ data: mockDogs });
 
       const result = await apiClient.searchDogs({
-        breed: "Golden Retriever",
+        primary_breed: "Golden Retriever",
         limit: 5,
       });
 
@@ -45,7 +45,7 @@ describe("ApiClient", () => {
       expect(config.url).toContain("/api/animals/");
       expect(config.url).toContain("status=available");
       expect(config.url).toContain("availability_confidence=high%2Cmedium");
-      expect(config.url).toContain("breed=Golden+Retriever");
+      expect(config.url).toContain("primary_breed=Golden+Retriever");
       expect(config.url).toContain("limit=5");
     });
 
@@ -98,7 +98,7 @@ describe("ApiClient", () => {
 
   describe("getDogBySlug", () => {
     it("calls correct URL with slug", async () => {
-      const mockDog = { id: 1, name: "Buddy" };
+      const mockDog = { id: 1, slug: "buddy-golden", name: "Buddy" };
       mockRequest.mockResolvedValue({ data: mockDog });
 
       const result = await apiClient.getDogBySlug("buddy-golden");
@@ -106,6 +106,32 @@ describe("ApiClient", () => {
       expect(result).toEqual(mockDog);
       const config = mockRequest.mock.calls[0]![0];
       expect(config.url).toBe("/api/animals/buddy-golden");
+    });
+
+    // /api/animals/statistics and friends answer 200 with something else
+    it("treats an answer that is not a dog as not found", async () => {
+      mockRequest.mockResolvedValue({ data: { total_dogs: 1500 } });
+      await expect(apiClient.getDogBySlug("statistics")).rejects.toThrow("Not found:");
+    });
+  });
+
+  describe("suggestBreeds", () => {
+    it("returns the breeds of the API's search suggestions", async () => {
+      const breeds = [{ name: "Podenco", slug: "podenco", count: 45, matched_synonym: null }];
+      mockRequest.mockResolvedValue({ data: { breeds, rescues: [], dogs: [], filters: [] } });
+
+      await expect(apiClient.suggestBreeds("podenco")).resolves.toEqual(breeds);
+      const config = mockRequest.mock.calls[0]![0];
+      expect(config.url).toBe("/api/search/suggest?q=podenco&limit=10");
+    });
+
+    // A search waits for this, and works without it
+    it("gives up quickly, without a retry", async () => {
+      mockRequest.mockRejectedValue(createAxiosError(503, { detail: "down" }));
+
+      await expect(apiClient.suggestBreeds("podenco")).rejects.toThrow("Server error");
+      expect(mockRequest).toHaveBeenCalledOnce();
+      expect(mockRequest.mock.calls[0]![0].timeout).toBeLessThanOrEqual(3000);
     });
   });
 
@@ -141,7 +167,7 @@ describe("ApiClient", () => {
       mockRequest.mockResolvedValue({ data: mockCounts });
 
       const result = await apiClient.getFilterCounts({
-        breed: "Golden Retriever",
+        primary_breed: "Golden Retriever",
         sex: "Male",
       });
 
@@ -149,7 +175,7 @@ describe("ApiClient", () => {
       const config = mockRequest.mock.calls[0]![0];
       expect(config.url).toContain("/api/animals/meta/filter_counts?");
       expect(config.url).toContain("status=available");
-      expect(config.url).toContain("breed=Golden+Retriever");
+      expect(config.url).toContain("primary_breed=Golden+Retriever");
       expect(config.url).toContain("sex=Male");
     });
 
@@ -222,6 +248,18 @@ describe("ApiClient", () => {
       mockRequest.mockRejectedValue(error);
 
       await expect(apiClient.searchDogs({})).rejects.toThrow("Invalid request:");
+    });
+
+    // FastAPI lists the issues of a 422; it used to read "[object Object]"
+    it("names the parameter a 422 rejects", async () => {
+      const error = createAxiosError(422, {
+        detail: [{ loc: ["query", "standardized_size"], msg: "Input should be 'Small'" }],
+      });
+      mockRequest.mockRejectedValue(error);
+
+      await expect(apiClient.searchDogs({})).rejects.toThrow(
+        "Invalid request: standardized_size: Input should be 'Small'"
+      );
     });
 
     it("throws 'Rate limited' for 429 response", async () => {
@@ -389,11 +427,11 @@ describe("ApiClient", () => {
 });
 
 // Helper to create axios-like errors
-type AxiosErrorType = import("axios").AxiosError<{ detail?: string }>;
+type AxiosErrorType = import("axios").AxiosError<{ detail?: unknown }>;
 
 function createAxiosError(
   status: number,
-  data?: { detail: string }
+  data?: { detail: unknown }
 ): AxiosErrorType {
   const error = new axios.AxiosError(
     `Request failed with status ${status}`,

@@ -1,7 +1,42 @@
 import { z } from "zod";
 
-const SizeEnum = z.enum(["Tiny", "Small", "Medium", "Large", "XLarge", "Giant"]);
-const AgeCategoryEnum = z.enum(["puppy", "young", "adult", "senior"]);
+/**
+ * An optional enum that accepts any letter case and passes on the canonical
+ * spelling. Blank means "not set", which some clients send for unused fields.
+ */
+function caseInsensitiveEnum<const T extends readonly [string, ...string[]]>(values: T) {
+  return z.preprocess(
+    (input) => {
+      if (typeof input !== "string") return input;
+      const text = input.trim().toLowerCase();
+      if (text === "") return undefined;
+      return values.find((v) => v.toLowerCase() === text) ?? input;
+    },
+    z.enum(values).optional()
+  );
+}
+
+export const BREED_GROUPS = [
+  "Designer/Hybrid",
+  "Guardian",
+  "Herding",
+  "Hound",
+  "Mixed",
+  "Non-Sporting",
+  "Sporting",
+  "Terrier",
+  "Toy",
+  "Working",
+] as const;
+
+const SizeEnum = caseInsensitiveEnum(["Tiny", "Small", "Medium", "Large", "XLarge", "Giant"]);
+const AgeCategoryEnum = caseInsensitiveEnum(["puppy", "young", "adult", "senior"]);
+const BreedGroupEnum = caseInsensitiveEnum(BREED_GROUPS);
+// Blank means "not set" here too
+const CountryCode = z
+  .string()
+  .regex(/^([A-Za-z]{2})?$/, "Use a two-letter ISO country code, such as GB or DE");
+const BreedName = z.string().trim().max(100);
 const SortEnum = z.enum([
   "recommended",
   "newest",
@@ -9,7 +44,7 @@ const SortEnum = z.enum([
   "youngest",
   "oldest",
 ]);
-const SexEnum = z.enum(["male", "female"]);
+const SexEnum = caseInsensitiveEnum(["male", "female"]);
 const EnergyLevelEnum = z.enum(["low", "medium", "high", "very_high"]);
 const ExperienceLevelEnum = z.enum([
   "first_time_ok",
@@ -28,18 +63,15 @@ export const SearchDogsInputSchema = z
   .object({
     query: z
       .string()
+      .trim()
       .optional()
-      .describe("Free-text search in dog names and descriptions"),
-    breed: z
-      .string()
-      .optional()
-      .describe("Filter by breed name (e.g., 'Golden Retriever', 'Mixed')"),
-    breed_group: z
-      .string()
-      .optional()
-      .describe(
-        "Filter by breed group. Valid values: Designer/Hybrid, Guardian, Herding, Hound, Mixed, Non-Sporting, Sporting, Terrier, Toy, Working. These are not FCI groups - an FCI group name matches nothing."
-      ),
+      .describe("Text search in dog names and breeds. Descriptions are not searched"),
+    breed: BreedName.optional().describe(
+      "Filter by breed: a name from rescuedogs_list_breeds, part of one or a synonym (e.g., 'Labrador', 'GSD', 'Mixed'). breed_match in the result says how it was read"
+    ),
+    breed_group: BreedGroupEnum.optional().describe(
+      "Filter by breed group. These are not FCI groups"
+    ),
     size: SizeEnum.optional().describe(
       "Filter by size: Small, Medium or Large. Giant breeds are listed as Large; XLarge (also accepted as Giant) is rarely used, so check rescuedogs_get_filter_counts before relying on it. Tiny is searched as Small."
     ),
@@ -56,13 +88,13 @@ export const SearchDogsInputSchema = z
     home_type: HomeTypeEnum.optional().describe(
       "Filter by required home type"
     ),
-    adoptable_to_country: z
-      .string()
-      .optional()
-      .describe("ISO country code where dog can be adopted to (e.g., 'GB', 'IE', 'FR')"),
+    adoptable_to_country: CountryCode.optional().describe(
+      "ISO country code where dog can be adopted to (e.g., 'GB', 'IE', 'FR')"
+    ),
     organization_id: z
       .number()
       .int()
+      .min(1)
       .optional()
       .describe("Filter by specific rescue organization ID"),
     good_with_kids: z
@@ -112,6 +144,8 @@ export const GetDogDetailsInputSchema = z
   .object({
     slug: z
       .string()
+      .trim()
+      .min(1)
       .describe("Dog's URL-friendly slug (e.g., 'buddy-12345')"),
     include_image: z
       .boolean()
@@ -169,26 +203,17 @@ export const GetFilterCountsInputSchema = z
   .object({
     current_filters: z
       .object({
-        breed: z
-          .string()
-          .optional()
-          .describe("Breed name, as listed by rescuedogs_list_breeds"),
-        size: z
-          .string()
-          .optional()
-          .describe("Small, Medium or Large; giant breeds are listed as Large, XLarge (also accepted as Giant) is rarely used, and Tiny counts as Small"),
-        age_category: z
-          .string()
-          .optional()
-          .describe("puppy, young, adult or senior; any other value is ignored"),
-        sex: z
-          .string()
-          .optional()
-          .describe("male or female; any other value is ignored"),
-        adoptable_to_country: z
-          .string()
-          .optional()
-          .describe("ISO code of the adopter's country (e.g., 'GB', 'IE')"),
+        breed: BreedName.optional().describe(
+          "Breed name, read as in rescuedogs_search_dogs"
+        ),
+        size: SizeEnum.optional().describe(
+          "Giant breeds are listed as Large, XLarge (also accepted as Giant) is rarely used, and Tiny counts as Small"
+        ),
+        age_category: AgeCategoryEnum.optional().describe("Age category"),
+        sex: SexEnum.optional().describe("Sex"),
+        adoptable_to_country: CountryCode.optional().describe(
+          "ISO code of the adopter's country (e.g., 'GB', 'IE')"
+        ),
         good_with_kids: z
           .boolean()
           .optional()
@@ -202,6 +227,7 @@ export const GetFilterCountsInputSchema = z
           .optional()
           .describe("true counts only dogs good with cats"),
       })
+      .strict()
       .optional()
       .describe("Current filter context to show remaining options"),
     response_format: ResponseFormatEnum.default("markdown").describe(
@@ -212,10 +238,9 @@ export const GetFilterCountsInputSchema = z
 
 export const ListOrganizationsInputSchema = z
   .object({
-    country: z
-      .string()
-      .optional()
-      .describe("Filter by ISO country code (e.g., 'GB', 'ES', 'RO')"),
+    country: CountryCode.optional().describe(
+      "Filter by ISO country code (e.g., 'GB', 'ES', 'RO')"
+    ),
     active_only: z
       .boolean()
       .default(true)
@@ -268,10 +293,9 @@ export const MatchPreferencesInputSchema = z
       .boolean()
       .optional()
       .describe("true returns only dogs recorded as good with cats. false applies no filter, the same as omitting it"),
-    adoptable_to_country: z
-      .string()
-      .optional()
-      .describe("ISO country code where you can adopt (e.g., 'GB', 'IE')"),
+    adoptable_to_country: CountryCode.optional().describe(
+      "ISO country code where you can adopt (e.g., 'GB', 'IE')"
+    ),
     limit: z
       .number()
       .int()

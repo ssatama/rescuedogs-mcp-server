@@ -64,6 +64,10 @@ const OrganizationSchema = z.object({
 const DogSchema = z.object({
   slug: z.string().describe("Pass to rescuedogs_get_dog_details"),
   name: z.string(),
+  available: z
+    .boolean()
+    .describe("false when the rescue no longer lists the dog: do not present it as adoptable"),
+  status: z.string().optional().describe("e.g. available, reserved, adopted, unknown"),
   breed: z.string().optional(),
   breed_group: z.string().optional(),
   age_text: z.string().optional(),
@@ -109,7 +113,18 @@ const DogSummarySchema = z.object({
   organization_id: z.number().int().optional(),
 });
 
+const BreedMatchSchema = z
+  .object({
+    requested: z.string(),
+    matched: z.string().optional().describe("Listed breed the filter used; absent if none or several fit"),
+    similar: z.array(z.string()).describe("Other listed breeds it could mean; not a match"),
+    note: z.string().optional(),
+  })
+  .optional()
+  .describe("How the breed filter was read");
+
 export const SearchDogsOutputShape = {
+  breed_match: BreedMatchSchema,
   count: z.number().int().describe("Dogs returned by this call"),
   has_more: z.boolean().describe("Whether increasing offset may return more"),
   dogs: z.array(DogSummarySchema),
@@ -167,6 +182,7 @@ const LifestyleCountSchema = z.object({
 });
 
 export const GetFilterCountsOutputShape = {
+  breed_match: BreedMatchSchema,
   total: z
     .number()
     .int()

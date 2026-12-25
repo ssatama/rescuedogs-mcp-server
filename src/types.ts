@@ -17,6 +17,8 @@ export interface Dog {
   size: string | null;
   standardized_size: string | null;
   status: string;
+  // False once the rescue stops listing the dog; its page and record stay
+  active?: boolean;
   primary_image_url: string | null;
   adoption_url: string;
   organization_id: number;
@@ -242,8 +244,21 @@ export type Compatibility =
   | "selective"
   | "with_training";
 
+export interface BreedSuggestion {
+  name: string;
+  slug: string;
+  count: number;
+  matched_synonym: string | null;
+}
+
+interface ValidationIssue {
+  loc?: Array<string | number>;
+  msg?: string;
+}
+
 export interface ApiError {
-  detail: string;
+  // FastAPI sends a list of issues for a 422, a string otherwise
+  detail: string | ValidationIssue[];
   error_code: string;
   status_code: number;
 }

@@ -11,6 +11,7 @@ import type {
   LifestyleCounts,
 } from "../types.js";
 import { sizeLabel } from "../utils/mappings.js";
+import { isAvailable } from "./projection.js";
 
 // Formats the AI profiler block that the API returns inline on every animal.
 function formatProfileSections(data: DogProfilerData, parts: string[]): void {
@@ -148,6 +149,18 @@ export function formatDogMarkdown(dog: Dog): string {
   parts.push(`# ${dog.name}`);
   parts.push("");
 
+  const available = isAvailable(dog);
+  if (!available) {
+    const status =
+      dog.status && !["available", "unknown"].includes(dog.status)
+        ? ` (status: ${dog.status})`
+        : "";
+    parts.push(
+      `**Not currently available${status}.** The rescue no longer lists ${dog.name} as available, so ${dog.name} may already have a home. Use \`rescuedogs_search_dogs\` to find dogs available now.`
+    );
+    parts.push("");
+  }
+
   // Tagline if available
   if (profile?.tagline) {
     parts.push(`*${profile.tagline}*`);
@@ -204,7 +217,11 @@ export function formatDogMarkdown(dog: Dog): string {
   // Adoption link (CRITICAL: traffic driver)
   parts.push("## Adoption");
   parts.push("");
-  parts.push(`**Apply to adopt ${dog.name}:** ${dog.adoption_url}`);
+  parts.push(
+    available
+      ? `**Apply to adopt ${dog.name}:** ${dog.adoption_url}`
+      : `**Original listing (may be gone):** ${dog.adoption_url}`
+  );
   parts.push("");
   parts.push(`*View full profile on rescuedogs.me: https://www.rescuedogs.me/dogs/${dog.slug}*`);
 

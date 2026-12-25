@@ -6,6 +6,7 @@ type CacheKey =
   | "statistics"
   | "organizations"
   | `filter_counts:${string}`
+  | `breed_suggestions:${string}`
   | `image:${string}`;
 
 export class CacheService {
@@ -79,6 +80,14 @@ export class CacheService {
 
   setFilterCounts<T>(filterHash: string, counts: T): void {
     this.set(`filter_counts:${filterHash}`, counts, CACHE_TTL.FILTER_COUNTS);
+  }
+
+  getBreedSuggestions<T>(breed: string): T | undefined {
+    return this.get<T>(`breed_suggestions:${breed}`);
+  }
+
+  setBreedSuggestions<T>(breed: string, suggestions: T): void {
+    this.set(`breed_suggestions:${breed}`, suggestions, CACHE_TTL.BREEDS);
   }
 
   getImage(url: string): string | undefined {
