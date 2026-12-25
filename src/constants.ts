@@ -49,3 +49,6 @@ export const RATE_LIMITS = {
   SUSTAINED: 3000,
   SUSTAINED_WINDOW_MS: 60 * 60 * 1000,
 } as const;
+
+// Wait before trying a failed API request once more
+export const RETRY_DELAY_MS = 1000;

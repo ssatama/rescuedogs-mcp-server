@@ -272,17 +272,17 @@ describe("rescuedogs_match_preferences handler", () => {
     expect(result.structuredContent!.incomplete).toBe(true);
   });
 
-  it("retries only a search that no other can cover for", async () => {
-    vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog]);
-    const quick = () => vi.mocked(apiClient.searchDogs).mock.calls.map(([, flag]) => flag);
+  it("tries again when every search fails, as after a brief API error", async () => {
+    vi.mocked(apiClient.searchDogs)
+      .mockRejectedValueOnce(new Error("Server error"))
+      .mockRejectedValueOnce(new Error("Server error"))
+      .mockResolvedValue([mockDog]);
 
     const handler = getHandler("rescuedogs_match_preferences");
-    await handler({ ...baseInput, living_situation: "rural" });
-    expect(quick()).toEqual([false]);
+    const result = await handler(baseInput);
 
-    vi.mocked(apiClient.searchDogs).mockClear();
-    await handler(baseInput);
-    expect(quick()).toEqual([true, true]);
+    expect(structuredDogs(result)).toHaveLength(1);
+    expect(result.structuredContent).not.toHaveProperty("incomplete");
   });
 
   it("reports the error when every search fails", async () => {

@@ -6,6 +6,7 @@ import {
   EXPERIENCE_ACCEPTED,
   energyFilter,
 } from "../utils/mappings.js";
+import { RETRY_DELAY_MS } from "../constants.js";
 import type { Dog } from "../types.js";
 
 type SearchParams = Parameters<typeof apiClient.searchDogs>[0];
@@ -79,12 +80,15 @@ export async function findMatches(
       }));
     })
   );
-  // Together, and without retries where others can cover: one that is slow or
-  // fails must not hold up what they found
-  const quick = searches.length > 1;
-  const pages = await Promise.allSettled(
-    searches.map((params) => apiClient.searchDogs(params, quick))
-  );
+  // Together, and with one short try each: one that is slow or fails must not
+  // hold up what the others found. They try again only when all have failed.
+  const searchAll = () =>
+    Promise.allSettled(searches.map((params) => apiClient.searchDogs(params, true)));
+  let pages = await searchAll();
+  if (pages.every((page) => page.status === "rejected")) {
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    pages = await searchAll();
+  }
 
   const candidates = new Map<number, Candidate>();
   for (const dog of interleave(pages.map((page) => (page.status === "fulfilled" ? page.value : [])))) {

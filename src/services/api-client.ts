@@ -4,7 +4,7 @@ import axios, {
   AxiosError,
   AxiosRequestConfig,
 } from "axios";
-import { API_BASE_URL, MAX_BREED_SUGGESTIONS } from "../constants.js";
+import { API_BASE_URL, MAX_BREED_SUGGESTIONS, RETRY_DELAY_MS } from "../constants.js";
 
 const require = createRequire(import.meta.url);
 const { version } = require("../../package.json") as { version: string };
@@ -19,7 +19,6 @@ import type {
 } from "../types.js";
 
 const REQUEST_TIMEOUT = 10000; // 10 seconds
-const RETRY_DELAY_MS = 1000;
 // One short try, for requests whose failure the caller can work around
 const SUGGEST_TIMEOUT = 3000;
 const QUICK_SEARCH_TIMEOUT = 6000;
