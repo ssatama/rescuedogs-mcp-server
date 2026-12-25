@@ -227,6 +227,22 @@ describe("rescuedogs_search_dogs handler", () => {
     expect(result.content[0]!.text).toContain("Rescue names could not be checked");
   });
 
+  // "Dogs Trust" with a partial breed works once the rescues are known
+  it("says that rescue names weren't checked when that may be why it fails", async () => {
+    vi.mocked(cacheService.getOrganizations).mockReturnValue(undefined);
+    vi.mocked(apiClient.getOrganizations).mockRejectedValue(new Error("down"));
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue([
+      { name: "Labrador Retriever", slug: "labrador-retriever", count: 39, matched_synonym: null },
+    ]);
+
+    const handler = getHandler("rescuedogs_search_dogs");
+    const result = await handler({ query: "Dogs Trust", breed: "Labrador" });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toContain("Rescue names could not be checked");
+    expect(result.content[0]!.text).toContain("Set breed to a listed name");
+  });
+
   it("does not wait long for a slow total", async () => {
     vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog, mockDog2]);
     vi.mocked(apiClient.getFilterCounts).mockReturnValue(new Promise(() => {}));

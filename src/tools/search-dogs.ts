@@ -101,7 +101,12 @@ export function registerSearchDogsTool(server: McpServer): void {
         if (breed?.filter.search && searchQuery) {
           // Both need the API's one text search
           throw new Error(
-            `"${parsed.breed}" is only part of listed breed names, so it needs the text search that query already uses. Set breed to a listed name (closest: ${breed.match.similar.join(", ")}), or leave out query.`
+            [
+              note,
+              `"${parsed.breed}" is only part of listed breed names, so it needs the text search that query already uses. Set breed to a listed name (closest: ${breed.match.similar.join(", ")}), or leave out query.`,
+            ]
+              .filter(Boolean)
+              .join(" ")
           );
         }
 
