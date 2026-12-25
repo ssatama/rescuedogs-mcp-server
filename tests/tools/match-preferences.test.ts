@@ -16,6 +16,18 @@ import { apiClient } from "../../src/services/api-client.js";
 import { fetchDogImages } from "../../src/services/image-service.js";
 import { registerMatchPreferencesTool } from "../../src/tools/match-preferences.js";
 
+// Dogs known to suit an apartment
+const suitsApartment = (dog: typeof mockDog) => ({
+  ...dog,
+  dog_profiler_data: {
+    ...dog.dog_profiler_data,
+    home_type: "apartment_ok" as const,
+    confidence_scores: { home_type: 0.9 },
+  },
+});
+const sure = suitsApartment(mockDog);
+const sure2 = suitsApartment(mockDog2);
+
 const baseInput = {
   living_situation: "apartment",
   activity_level: "moderate",
@@ -37,7 +49,7 @@ describe("rescuedogs_match_preferences handler", () => {
     result.structuredContent!.dogs as Array<{ slug: string; match_notes?: string[] }>;
 
   it("searches the best fit first and stops once the limit is met", async () => {
-    vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog]);
+    vi.mocked(apiClient.searchDogs).mockResolvedValue([sure]);
 
     const handler = getHandler("rescuedogs_match_preferences");
     const result = await handler({ ...baseInput, limit: 1 });
@@ -47,7 +59,6 @@ describe("rescuedogs_match_preferences handler", () => {
         home_type: "apartment_ok",
         energy_level: "medium",
         experience_level: "first_time_ok",
-        limit: 1,
       }),
     ]);
     expect(structuredDogs(result)[0]).not.toHaveProperty("match_notes");
@@ -74,8 +85,43 @@ describe("rescuedogs_match_preferences handler", () => {
     expect(result.content[0]!.text).toContain("**Not a full match:**");
   });
 
+  // Regression: the API's home_type filter includes guesses, more than half of
+  // its apartment_ok dogs, and they came first as full matches
+  it("puts dogs whose apartment suitability is a guess after the known ones", async () => {
+    const guessed = {
+      ...mockDog,
+      dog_profiler_data: {
+        ...mockDog.dog_profiler_data,
+        home_type: "apartment_ok" as const,
+        confidence_scores: { home_type: 0.4 },
+      },
+    };
+    vi.mocked(apiClient.searchDogs).mockImplementation(async (params) =>
+      params.home_type !== "apartment_ok" ? [] : params.energy_level === "medium" ? [guessed] : [sure2]
+    );
+
+    const handler = getHandler("rescuedogs_match_preferences");
+    const dogs = structuredDogs(await handler(baseInput));
+
+    expect(dogs.map((d) => d.slug)).toEqual([mockDog2.slug, mockDog.slug]);
+    expect(dogs[1]!.match_notes).toEqual(["not known whether an apartment suits"]);
+  });
+
+  it("keeps the matches it has when a later search fails", async () => {
+    vi.mocked(apiClient.searchDogs)
+      .mockResolvedValueOnce([sure])
+      .mockRejectedValue(new Error("Rate limited"));
+
+    const handler = getHandler("rescuedogs_match_preferences");
+    const result = await handler(baseInput);
+
+    expect(structuredDogs(result)).toHaveLength(1);
+    expect(result.structuredContent!.incomplete).toBe(true);
+    expect(result.content[0]!.text).toContain("Part of the search failed");
+  });
+
   it("lists a dog once, under its best fit", async () => {
-    vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog]);
+    vi.mocked(apiClient.searchDogs).mockResolvedValue([sure]);
 
     const handler = getHandler("rescuedogs_match_preferences");
     const result = await handler(baseInput);

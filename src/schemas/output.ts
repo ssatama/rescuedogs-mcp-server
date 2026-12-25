@@ -132,6 +132,10 @@ export const SearchDogsOutputShape = {
 
 export const MatchPreferencesOutputShape = {
   count: z.number().int(),
+  incomplete: z
+    .boolean()
+    .optional()
+    .describe("true when part of the search failed, so there may be more matches"),
   matched_criteria: z
     .object({
       home_type: z

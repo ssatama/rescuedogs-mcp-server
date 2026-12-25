@@ -34,7 +34,7 @@ export function registerMatchPreferencesTool(server: McpServer): void {
       try {
         const parsed = MatchPreferencesInputSchema.parse(input);
 
-        const matches = await findMatches(
+        const { matches, incomplete } = await findMatches(
           parsed,
           {
             available_to_country: normalizeCountryForApi(
@@ -59,6 +59,7 @@ export function registerMatchPreferencesTool(server: McpServer): void {
         );
         const structured = {
           count: dogs.length,
+          ...(incomplete && { incomplete }),
           matched_criteria: {
             ...(parsed.living_situation === "apartment" && {
               home_type: ["apartment_ok", "house_preferred"],
@@ -83,6 +84,7 @@ export function registerMatchPreferencesTool(server: McpServer): void {
                 text: JSON.stringify(
                   {
                     count: structured.count,
+                    ...(incomplete && { incomplete }),
                     matched_criteria: structured.matched_criteria,
                     dogs: withNotes(toPublicDog),
                   },
@@ -129,6 +131,9 @@ ${compatibilityLines}
           type: "text" as const,
           text:
             header +
+            (incomplete
+              ? "*Part of the search failed, so there may be more matches. Try again in a moment.*\n\n"
+              : "") +
             formatDogsListMarkdown(
               dogs,
               undefined,

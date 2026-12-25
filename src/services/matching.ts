@@ -15,39 +15,37 @@ interface Lifestyle {
   experience: string;
 }
 
-export interface MatchedDog {
+interface MatchedDog {
   dog: Dog;
   /** What falls short of the stated lifestyle; empty for a full match. */
   notes: string[];
 }
 
-interface Tier {
-  energy: string;
-  home_type?: string;
+interface Matches {
+  matches: MatchedDog[];
+  /** A search failed after others had found dogs, so there may be more. */
+  incomplete: boolean;
 }
 
-/** Combinations to search, best first. */
-function tiersFor({ living_situation, activity_level }: Lifestyle): Tier[] {
-  const energies = ENERGY_PREFERENCE[activity_level]!;
-  // Only an apartment narrows the choice. house_required is left out there.
-  const homes = living_situation === "apartment" ? ["apartment_ok", "house_preferred"] : [undefined];
-  return homes.flatMap((home_type) => energies.map((energy) => ({ energy, home_type })));
-}
+// All dogs that may suit an apartment (46 in December 2026), so that the
+// confirmed ones can go before the guesses
+const APARTMENT_PAGE = 100;
 
-function notesFor(dog: Dog, tier: Tier, lifestyle: Lifestyle): string[] {
+const HOME_NOTES = {
+  unknown: "not known whether an apartment suits",
+  house_preferred: "a house is preferred over an apartment",
+};
+
+function notesFor(dog: Dog, energy: string, home_type: string | undefined, ideal: string): string[] {
+  const profile = assessedProfile(dog.dog_profiler_data);
   const notes: string[] = [];
-  const ideal = ENERGY_PREFERENCE[lifestyle.activity_level]![0]!;
-  if (tier.energy !== ideal) {
-    const energy = assessedProfile(dog.dog_profiler_data)?.energy_level ?? tier.energy;
-    notes.push(`${energy.replace("_", " ")} energy rather than ${ideal.replace("_", " ")}`);
+  if (energy !== ideal) {
+    const actual = profile?.energy_level ?? energy;
+    notes.push(`${actual.replace("_", " ")} energy rather than ${ideal.replace("_", " ")}`);
   }
-  if (tier.home_type === "house_preferred") {
-    notes.push(
-      assessedProfile(dog.dog_profiler_data)?.home_type
-        ? "a house is preferred over an apartment"
-        : "not known whether an apartment suits"
-    );
-  }
+  // The API filters on home type even where it is only a guess
+  if (home_type && !profile?.home_type) notes.push(HOME_NOTES.unknown);
+  else if (home_type === "house_preferred") notes.push(HOME_NOTES.house_preferred);
   return notes;
 }
 
@@ -64,29 +62,49 @@ function interleave<T>(lists: T[][]): T[] {
  * as a wrong match there is unsafe or impossible.
  */
 export async function findMatches(
-  lifestyle: Lifestyle,
+  { living_situation, activity_level, experience }: Lifestyle,
   required: SearchParams,
   limit: number
-): Promise<MatchedDog[]> {
-  const matches = new Map<number, MatchedDog>();
-  for (const tier of tiersFor(lifestyle)) {
-    const pages = await Promise.all(
-      EXPERIENCE_ACCEPTED[lifestyle.experience]!.map((experience_level) =>
-        apiClient.searchDogs({
-          ...required,
-          ...energyFilter(tier.energy),
-          home_type: tier.home_type,
-          experience_level,
-          limit,
-        })
-      )
-    );
-    for (const dog of interleave(pages)) {
-      if (!matches.has(dog.id)) {
-        matches.set(dog.id, { dog, notes: notesFor(dog, tier, lifestyle) });
+): Promise<Matches> {
+  const energies = ENERGY_PREFERENCE[activity_level]!;
+  // Only an apartment narrows the choice. house_required is left out there.
+  const homes = living_situation === "apartment" ? ["apartment_ok", "house_preferred"] : [undefined];
+  const matches: MatchedDog[] = [];
+  const seen = new Set<number>();
+
+  for (const home_type of homes) {
+    // Dogs whose apartment_ok is only a guess, after those where it is known
+    const guesses: MatchedDog[] = [];
+    for (const energy of energies) {
+      let pages: Dog[][];
+      try {
+        pages = await Promise.all(
+          EXPERIENCE_ACCEPTED[experience]!.map((experience_level) =>
+            apiClient.searchDogs({
+              ...required,
+              ...energyFilter(energy),
+              home_type,
+              experience_level,
+              limit: home_type === "apartment_ok" ? APARTMENT_PAGE : limit,
+            })
+          )
+        );
+      } catch (error) {
+        const found = [...matches, ...guesses];
+        if (found.length === 0) throw error;
+        return { matches: found.slice(0, limit), incomplete: true };
       }
-      if (matches.size === limit) return [...matches.values()];
+      for (const dog of interleave(pages)) {
+        if (seen.has(dog.id)) continue;
+        seen.add(dog.id);
+        const match = { dog, notes: notesFor(dog, energy, home_type, energies[0]!) };
+        const guessed = home_type === "apartment_ok" && match.notes.includes(HOME_NOTES.unknown);
+        (guessed ? guesses : matches).push(match);
+      }
+      if (matches.length >= limit) break;
     }
+    matches.push(...guesses);
+    if (matches.length >= limit) break;
   }
-  return [...matches.values()];
+  return { matches: matches.slice(0, limit), incomplete: false };
 }

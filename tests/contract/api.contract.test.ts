@@ -167,7 +167,7 @@ describe("live API contract", () => {
   it(
     "finds dogs for the README's first-time owner in an apartment",
     async () => {
-      const matches = await findMatches(
+      const { matches } = await findMatches(
         { living_situation: "apartment", activity_level: "moderate", experience: "first_time" },
         { sort: "recommended" },
         5

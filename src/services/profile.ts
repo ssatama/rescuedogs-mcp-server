@@ -1,7 +1,8 @@
 import type { DogProfilerData } from "../types.js";
 
-// At or below this the profiler is guessing. The API's filters and the site
-// use the same cut-off.
+// At or below this the profiler is guessing. The site uses the same cut-off, and
+// so do the API's energy, experience and compatibility filters, but not its
+// home type filter.
 const GUESS_CONFIDENCE = 0.5;
 
 const ASSESSED_FIELDS = [
