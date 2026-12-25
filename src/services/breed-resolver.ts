@@ -3,7 +3,7 @@ import { cacheService } from "./cache-service.js";
 import type { BreedSuggestion } from "../types.js";
 
 /** How a requested breed was read, returned so the caller can see it. */
-export interface BreedMatch {
+interface BreedMatch {
   requested: string;
   /** The listed breed the filter was applied to; absent when none or several fit. */
   matched?: string;
@@ -20,6 +20,13 @@ interface BreedFilter {
   breed?: string;
 }
 
+interface ResolvedBreed {
+  match: BreedMatch;
+  filter: BreedFilter;
+  /** Listed breeds the typed text is only part of, when it was no match itself. */
+  partOf?: string[];
+}
+
 // Lowercase, accents dropped, punctuation to spaces: as the API compares breeds
 function normalizeBreed(value: string): string {
   return value
@@ -28,6 +35,20 @@ function normalizeBreed(value: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
+}
+
+/**
+ * The part of a breed's name that reads as `key`, in the name's own spelling.
+ * The text search ignores case only, so "shepherd-dog" or "Espanol" as typed
+ * finds nothing.
+ */
+function spellingIn(name: string, key: string): string {
+  for (let start = 0; start < name.length; start++) {
+    for (let end = start + 1; end <= name.length; end++) {
+      if (normalizeBreed(name.slice(start, end)) === key) return name.slice(start, end).replace(/^[^\p{L}\p{N}]+/u, "");
+    }
+  }
+  return key;
 }
 
 async function suggestBreeds(key: string): Promise<BreedSuggestion[]> {
@@ -51,7 +72,7 @@ async function suggestBreeds(key: string): Promise<BreedSuggestion[]> {
  */
 export async function resolveBreed(
   requested: string
-): Promise<{ match: BreedMatch; filter: BreedFilter }> {
+): Promise<ResolvedBreed> {
   const key = normalizeBreed(requested);
   let suggestions: BreedSuggestion[];
   try {
@@ -106,7 +127,8 @@ export async function resolveBreed(
         similar,
         note: `"${requested}" is not a listed breed by itself but is part of: ${byName.map((s) => s.name).join(", ")}. This is a text search, which also finds dogs named "${requested}"; set breed to a listed name for that breed only.`,
       },
-      filter: { search: requested.trim() },
+      filter: { search: spellingIn(byName[0]!.name, key) },
+      partOf: byName.map((s) => s.name),
     };
   }
 

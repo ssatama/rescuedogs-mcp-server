@@ -112,7 +112,7 @@ describe("resolveBreed", () => {
 
     const { match, filter } = await resolveBreed("shepherd dog");
 
-    expect(filter).toEqual({ search: "shepherd dog" });
+    expect(filter).toEqual({ search: "Shepherd Dog" });
     expect(match.note).toContain("part of: German Shepherd Dog, Belgian Shepherd Dog.");
   });
 
@@ -138,6 +138,22 @@ describe("resolveBreed", () => {
 
     expect(filter).toEqual({ breed: "Italian" });
     expect(match.similar).toEqual(["Cane Corso"]);
+  });
+
+  // Regression: the API's text search knows no hyphens or accents, so the text
+  // as typed found nothing
+  it.each([
+    ["shepherd-dog", "German Shepherd Dog", "Shepherd Dog"],
+    ["Espanol", "Galgo Español", "Español"],
+    ["coated retriever", "Flat-Coated Retriever", "Coated Retriever"],
+    ["Espan", "Galgo Español", "Españ"],
+  ])("searches for %s as %s spells it", async (typed, listed, search) => {
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue([suggestion(listed)]);
+
+    const { filter, partOf } = await resolveBreed(typed);
+
+    expect(filter).toEqual({ search });
+    expect(partOf).toEqual([listed]);
   });
 
   // The API's closest guess can be another breed altogether

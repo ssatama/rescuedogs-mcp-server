@@ -63,6 +63,20 @@ describe("rescuedogs_search_dogs handler", () => {
     });
   });
 
+  it("names only breeds with that text when a query rules out the text search", async () => {
+    vi.mocked(cacheService.getOrganizations).mockReturnValue([mockOrganization]);
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue([
+      { name: "Siberian Husky", slug: "siberian-husky", count: 15, matched_synonym: null },
+      { name: "Sussex Spaniel", slug: "sussex-spaniel", count: 1, matched_synonym: null },
+    ]);
+
+    const handler = getHandler("rescuedogs_search_dogs");
+    const result = await handler({ breed: "Husky", query: "Luna" });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toContain("is part of: Siberian Husky. Set breed");
+  });
+
   it("asks for one breed when an ambiguous breed comes with a query", async () => {
     vi.mocked(cacheService.getOrganizations).mockReturnValue([mockOrganization]);
     vi.mocked(apiClient.suggestBreeds).mockResolvedValue([
