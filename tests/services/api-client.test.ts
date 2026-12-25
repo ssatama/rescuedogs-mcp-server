@@ -33,7 +33,7 @@ describe("ApiClient", () => {
       mockRequest.mockResolvedValue({ data: mockDogs });
 
       const result = await apiClient.searchDogs({
-        breed: "Golden Retriever",
+        primary_breed: "Golden Retriever",
         limit: 5,
       });
 
@@ -45,7 +45,7 @@ describe("ApiClient", () => {
       expect(config.url).toContain("/api/animals/");
       expect(config.url).toContain("status=available");
       expect(config.url).toContain("availability_confidence=high%2Cmedium");
-      expect(config.url).toContain("breed=Golden+Retriever");
+      expect(config.url).toContain("primary_breed=Golden+Retriever");
       expect(config.url).toContain("limit=5");
     });
 
@@ -158,7 +158,7 @@ describe("ApiClient", () => {
       mockRequest.mockResolvedValue({ data: mockCounts });
 
       const result = await apiClient.getFilterCounts({
-        breed: "Golden Retriever",
+        primary_breed: "Golden Retriever",
         sex: "Male",
       });
 
@@ -166,7 +166,7 @@ describe("ApiClient", () => {
       const config = mockRequest.mock.calls[0]![0];
       expect(config.url).toContain("/api/animals/meta/filter_counts?");
       expect(config.url).toContain("status=available");
-      expect(config.url).toContain("breed=Golden+Retriever");
+      expect(config.url).toContain("primary_breed=Golden+Retriever");
       expect(config.url).toContain("sex=Male");
     });
 

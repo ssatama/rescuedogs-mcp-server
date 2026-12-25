@@ -89,10 +89,12 @@ export function registerSearchDogsTool(server: McpServer): void {
         }
 
         const breed = parsed.breed ? await resolveBreed(parsed.breed) : undefined;
-        if (breed?.partOf && searchQuery) {
+        if (breed?.filter.search && searchQuery) {
           // Both need the API's one text search
           throw new Error(
-            `"${parsed.breed}" is not a listed breed by itself but is part of: ${breed.partOf.join(", ")}. Set breed to a listed name, or leave out query.`
+            `"${parsed.breed}" can't be matched to one listed breed, so it needs the text search that query already uses. Set breed to a listed name${
+              breed.match.similar.length > 0 ? ` (closest: ${breed.match.similar.join(", ")})` : ""
+            }, or leave out query.`
           );
         }
 

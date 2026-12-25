@@ -1,3 +1,4 @@
+import { MAX_BREED_SUGGESTIONS } from "../constants.js";
 import { apiClient } from "./api-client.js";
 import { cacheService } from "./cache-service.js";
 import type { BreedSuggestion } from "../types.js";
@@ -17,14 +18,6 @@ interface BreedMatch {
 interface BreedFilter {
   primary_breed?: string;
   search?: string;
-  breed?: string;
-}
-
-interface ResolvedBreed {
-  match: BreedMatch;
-  filter: BreedFilter;
-  /** Listed breeds the typed text is only part of, when it was no match itself. */
-  partOf?: string[];
 }
 
 // Lowercase, accents dropped, punctuation to spaces: as the API compares breeds
@@ -72,20 +65,20 @@ async function suggestBreeds(key: string): Promise<BreedSuggestion[]> {
  */
 export async function resolveBreed(
   requested: string
-): Promise<ResolvedBreed> {
+): Promise<{ match: BreedMatch; filter: BreedFilter }> {
   const key = normalizeBreed(requested);
   let suggestions: BreedSuggestion[];
   try {
     suggestions = key ? await suggestBreeds(key) : [];
   } catch {
-    // The search itself may still work, if only on the rescue's own wording
+    // The search itself may still work
     return {
       match: {
         requested,
         similar: [],
-        note: `Breed lookup is unavailable right now, so only dogs whose rescue uses exactly the wording "${requested}" are included. There may be more; try again later.`,
+        note: `Breed lookup is unavailable right now, so this is a text search for "${requested}" in dogs' breeds and names. There may be more; try again later.`,
       },
-      filter: { breed: requested.trim() },
+      filter: { search: requested.trim() },
     };
   }
 
@@ -101,11 +94,15 @@ export async function resolveBreed(
     (only && normalizeBreed(only.name).startsWith(key) ? only : undefined);
   const similar = suggestions.filter((s) => s !== chosen).map((s) => s.name);
   const list = similar.join(", ");
+  const more =
+    suggestions.length >= MAX_BREED_SUGGESTIONS &&
+    "There may be more: rescuedogs_list_breeds has every breed.";
 
   if (chosen) {
     const notes = [
       !names(chosen.name) && `"${requested}" was read as the breed **${chosen.name}**.`,
       list && `Not included, listed as separate breeds: ${list}.`,
+      more,
     ].filter(Boolean);
     return {
       match: {
@@ -125,24 +122,30 @@ export async function resolveBreed(
       match: {
         requested,
         similar,
-        note: `"${requested}" is not a listed breed by itself but is part of: ${byName.map((s) => s.name).join(", ")}. This is a text search, which also finds dogs named "${requested}"; set breed to a listed name for that breed only.`,
+        note: [
+          `"${requested}" is not a listed breed by itself but is part of: ${byName.map((s) => s.name).join(", ")}.`,
+          more,
+          `This is a text search, which also finds dogs named "${requested}"; set breed to a listed name for that breed only.`,
+        ]
+          .filter(Boolean)
+          .join(" "),
       },
       filter: { search: spellingIn(byName[0]!.name, key) },
-      partOf: byName.map((s) => s.name),
     };
   }
 
-  // The rescue's own wording, as shown on a dog ("Podenco x Galgo Español")
+  // Perhaps a cross, whose listed breed is another ("Podenco x Galgo Español").
+  // The API's `breed` filter would find those too, but only in the same case.
   return {
     match: {
       requested,
       similar,
-      note: `"${requested}" is not a listed breed, so only dogs whose rescue uses exactly that wording are included. ${
+      note: `"${requested}" is not a listed breed, so this is a text search for it in dogs' breeds and names. ${
         list
           ? `Did you mean: ${list}?`
           : "Use rescuedogs_list_breeds for the breeds available now."
       }`,
     },
-    filter: { breed: requested.trim() },
+    filter: { search: requested.trim() },
   };
 }

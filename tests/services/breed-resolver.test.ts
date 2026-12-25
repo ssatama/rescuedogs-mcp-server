@@ -87,7 +87,7 @@ describe("resolveBreed", () => {
 
     const { match, filter } = await resolveBreed("Podenco x Galgo Español");
 
-    expect(filter).toEqual({ breed: "Podenco x Galgo Español" });
+    expect(filter).toEqual({ search: "Podenco x Galgo Español" });
     expect(match.note).toContain("is not a listed breed");
   });
 
@@ -136,7 +136,7 @@ describe("resolveBreed", () => {
 
     const { match, filter } = await resolveBreed("Italian");
 
-    expect(filter).toEqual({ breed: "Italian" });
+    expect(filter).toEqual({ search: "Italian" });
     expect(match.similar).toEqual(["Cane Corso"]);
   });
 
@@ -150,10 +150,20 @@ describe("resolveBreed", () => {
   ])("searches for %s as %s spells it", async (typed, listed, search) => {
     vi.mocked(apiClient.suggestBreeds).mockResolvedValue([suggestion(listed)]);
 
-    const { filter, partOf } = await resolveBreed(typed);
+    const { filter } = await resolveBreed(typed);
 
     expect(filter).toEqual({ search });
-    expect(partOf).toEqual([listed]);
+  });
+
+  // Regression: the list of terriers read as complete without the Westie
+  it("says when the API's cap may have cut the similar breeds", async () => {
+    const names = ["Terrier", ...Array.from({ length: 9 }, (_, i) => `Terrier ${i}`)];
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue(names.map((n) => suggestion(n)));
+    expect((await resolveBreed("Terrier")).match.note).toContain("There may be more");
+
+    cacheService.flush();
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue(names.slice(0, 9).map((n) => suggestion(n)));
+    expect((await resolveBreed("Terrier")).match.note).not.toContain("There may be more");
   });
 
   // The API's closest guess can be another breed altogether
@@ -167,19 +177,19 @@ describe("resolveBreed", () => {
 
     const { match, filter } = await resolveBreed(typed);
 
-    expect(filter).toEqual({ breed: typed });
+    expect(filter).toEqual({ search: typed });
     expect(match.matched).toBeUndefined();
     expect(match.similar).toEqual(guesses);
     expect(match.note).toContain(`Did you mean: ${guesses.join(", ")}?`);
   });
 
-  it("uses the rescue's wording, uncached, when suggestions are unavailable", async () => {
+  it("uses a text search, uncached, when suggestions are unavailable", async () => {
     vi.mocked(apiClient.suggestBreeds).mockRejectedValue(new Error("Server error"));
 
     const { match, filter } = await resolveBreed("Labrador Retriever");
     await resolveBreed("Labrador Retriever");
 
-    expect(filter).toEqual({ breed: "Labrador Retriever" });
+    expect(filter).toEqual({ search: "Labrador Retriever" });
     expect(match.matched).toBeUndefined();
     expect(match.note).toContain("lookup is unavailable");
     expect(apiClient.suggestBreeds).toHaveBeenCalledTimes(2);
