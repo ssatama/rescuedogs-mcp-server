@@ -59,25 +59,38 @@ describe("rescuedogs_match_preferences handler", () => {
   const structuredDogs = (result: { structuredContent?: Record<string, unknown> }) =>
     result.structuredContent!.dogs as Array<{ slug: string; match_notes?: string[] }>;
 
-  it("stops at apartment dogs once they meet the limit", async () => {
-    vi.mocked(apiClient.searchDogs).mockResolvedValue([sure]);
+  it("puts a dog known to suit an apartment first, without notes", async () => {
+    vi.mocked(apiClient.searchDogs).mockImplementation(async (params) =>
+      params.home_type === "apartment_ok" ? [sure] : [mockDog2]
+    );
 
     const handler = getHandler("rescuedogs_match_preferences");
-    const result = await handler({ ...baseInput, limit: 1 });
+    const dogs = structuredDogs(await handler(baseInput));
 
-    expect(searches()[0]).toMatchObject({
-      home_type: "apartment_ok",
-      experience_level: "first_time_ok",
-    });
-    for (const params of searches()) expect(params.home_type).toBe("apartment_ok");
-    expect(structuredDogs(result)[0]).not.toHaveProperty("match_notes");
+    expect(dogs.map((d) => d.slug)).toEqual([mockDog.slug, mockDog2.slug]);
+    expect(dogs[0]).not.toHaveProperty("match_notes");
+  });
+
+  // Regression: every guessed apartment dog came before any house_preferred
+  // one, however much better its energy
+  it("ranks both home types together", async () => {
+    vi.mocked(apiClient.searchDogs).mockImplementation(async (params) =>
+      params.home_type === "apartment_ok" ? [withEnergy(mockDog, "medium", 0.2)] : [mockDog2]
+    );
+
+    const handler = getHandler("rescuedogs_match_preferences");
+    const dogs = structuredDogs(await handler(baseInput));
+
+    expect(dogs.map((d) => d.slug)).toEqual([mockDog2.slug, mockDog.slug]);
   });
 
   // Regression: each answer was an exact filter, and this example from the
   // README matched no dog at all
   it("follows with the closest dogs, noting what differs", async () => {
+    const dog = withEnergy(mockDog2, "low");
+    dog.dog_profiler_data!.home_type = "house_preferred";
     vi.mocked(apiClient.searchDogs).mockImplementation(async (params) =>
-      params.home_type === "house_preferred" && params.energy_level === "low" ? [withEnergy(mockDog2, "low")] : []
+      params.home_type === "house_preferred" && params.energy_level === "low" ? [dog] : []
     );
 
     const handler = getHandler("rescuedogs_match_preferences");
@@ -89,8 +102,10 @@ describe("rescuedogs_match_preferences handler", () => {
       ["house_preferred", "low"],
       ["house_preferred", undefined],
     ]);
-    const [dog] = structuredDogs(result);
-    expect(dog!.match_notes).toHaveLength(2);
+    expect(structuredDogs(result)[0]!.match_notes).toEqual([
+      "low energy rather than medium",
+      "a house is preferred over an apartment",
+    ]);
     expect(result.content[0]!.text).toContain("**Not a full match:**");
   });
 
@@ -227,7 +242,7 @@ describe("rescuedogs_match_preferences handler", () => {
     expect(structuredDogs(result)).toEqual([]);
   });
 
-  it("tries the next home type when part of a round fails and the rest is empty", async () => {
+  it("shows house_preferred dogs when an apartment search fails", async () => {
     vi.mocked(apiClient.searchDogs).mockImplementation(async (params) => {
       if (params.home_type === "house_preferred") return [mockDog];
       if (params.experience_level === "first_time_ok") throw new Error("Request timeout");
@@ -239,14 +254,6 @@ describe("rescuedogs_match_preferences handler", () => {
 
     expect(structuredDogs(result)).toHaveLength(1);
     expect(result.structuredContent!.incomplete).toBe(true);
-  });
-
-  it("does not start a second round while the API is failing", async () => {
-    vi.mocked(apiClient.searchDogs).mockRejectedValue(new Error("Rate limited"));
-
-    await getHandler("rescuedogs_match_preferences")(baseInput);
-
-    for (const params of searches()) expect(params.home_type).toBe("apartment_ok");
   });
 
   it("reports the error when every search fails", async () => {
