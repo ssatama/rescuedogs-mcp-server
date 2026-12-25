@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { createMockServer } from "../helpers/mock-server.js";
-import { mockDog, mockDog2, mockImageContent } from "../fixtures/dogs.js";
+import { mockDog as highEnergyDog, mockDog2, mockImageContent } from "../fixtures/dogs.js";
 
 vi.mock("../../src/services/api-client.js", () => ({
   apiClient: {
@@ -15,6 +15,17 @@ vi.mock("../../src/services/image-service.js", () => ({
 import { apiClient } from "../../src/services/api-client.js";
 import { fetchDogImages } from "../../src/services/image-service.js";
 import { registerMatchPreferencesTool } from "../../src/tools/match-preferences.js";
+
+const withEnergy = (dog: typeof mockDog2, energy_level: string, confidence = 0.9) =>
+  ({
+    ...dog,
+    dog_profiler_data: {
+      ...dog.dog_profiler_data,
+      energy_level,
+      confidence_scores: { energy_level: confidence },
+    },
+  }) as typeof mockDog2;
+const mockDog = withEnergy(highEnergyDog, "medium");
 
 // Dogs known to suit an apartment
 const suitsApartment = (dog: typeof mockDog) => ({
@@ -67,7 +78,7 @@ describe("rescuedogs_match_preferences handler", () => {
   // README matched no dog at all
   it("follows with the closest dogs, noting what differs", async () => {
     vi.mocked(apiClient.searchDogs).mockImplementation(async (params) =>
-      params.home_type === "house_preferred" && params.energy_level === "low" ? [mockDog2] : []
+      params.home_type === "house_preferred" && params.energy_level === "low" ? [withEnergy(mockDog2, "low")] : []
     );
 
     const handler = getHandler("rescuedogs_match_preferences");
@@ -124,18 +135,10 @@ describe("rescuedogs_match_preferences handler", () => {
   // Regression: the energy filter leaves out dogs with no known level, over a
   // third of them, so they could never match
   it("ends with dogs whose energy level isn't known", async () => {
-    const withEnergy = (dog: typeof mockDog, energy_level: string, confidence: number) => ({
-      ...dog,
-      dog_profiler_data: {
-        ...dog.dog_profiler_data,
-        energy_level,
-        confidence_scores: { energy_level: confidence },
-      },
-    });
     const guessed = withEnergy(mockDog, "medium", 0.3);
     const unsuitable = withEnergy(mockDog2, "very_high", 0.9);
     vi.mocked(apiClient.searchDogs).mockImplementation(async (params) =>
-      params.energy_level ? [] : [unsuitable, guessed] as (typeof mockDog)[]
+      params.energy_level ? [] : [unsuitable, guessed]
     );
 
     const handler = getHandler("rescuedogs_match_preferences");
@@ -178,6 +181,50 @@ describe("rescuedogs_match_preferences handler", () => {
 
     expect(structuredDogs(result)).toHaveLength(1);
     expect(result.structuredContent!.incomplete).toBe(true);
+  });
+
+  // Regression: the "high" band returns very_high dogs too, which read "very
+  // high energy rather than very high" when the very_high search had failed
+  it("judges energy by the dog, not by the search that found it", async () => {
+    vi.mocked(apiClient.searchDogs).mockImplementation(async (params) => {
+      if (params.energy_level === "very_high") throw new Error("Rate limited");
+      return params.energy === "high"
+        ? [withEnergy(mockDog, "high"), withEnergy(mockDog2, "very_high")]
+        : [];
+    });
+
+    const handler = getHandler("rescuedogs_match_preferences");
+    const input = { ...baseInput, living_situation: "rural", activity_level: "very_active" };
+    const dogs = structuredDogs(await handler(input));
+
+    expect(dogs.map((d) => d.match_notes)).toEqual([
+      undefined,
+      ["high energy rather than very high"],
+    ]);
+  });
+
+  it("puts the right energy with older children only before an unknown energy", async () => {
+    const older = withEnergy(mockDog, "medium");
+    older.dog_profiler_data!.good_with_children = "older_children";
+    const unknown = withEnergy(mockDog2, "medium", 0.2);
+    unknown.dog_profiler_data!.good_with_children = "yes";
+    vi.mocked(apiClient.searchDogs).mockImplementation(async (params) =>
+      params.energy_level ? [older] : [unknown]
+    );
+
+    const handler = getHandler("rescuedogs_match_preferences");
+    const input = { ...baseInput, living_situation: "rural", has_children: true };
+    const dogs = structuredDogs(await handler(input));
+
+    expect(dogs.map((d) => d.slug)).toEqual([mockDog.slug, mockDog2.slug]);
+  });
+
+  it("does not start a second round while the API is failing", async () => {
+    vi.mocked(apiClient.searchDogs).mockRejectedValue(new Error("Rate limited"));
+
+    await getHandler("rescuedogs_match_preferences")(baseInput);
+
+    for (const params of searches()) expect(params.home_type).toBe("apartment_ok");
   });
 
   it("reports the error when every search fails", async () => {

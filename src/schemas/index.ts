@@ -86,7 +86,7 @@ export const SearchDogsInputSchema = z
       "Filter by required owner experience level"
     ),
     home_type: HomeTypeEnum.optional().describe(
-      "Filter by home type. Nearly all dogs are house_preferred, mostly as a guess, so this rarely helps"
+      "Filter by home type. Nearly all dogs are house_preferred, mostly as a guess, so this rarely helps. Dogs that match only by a guess carry a match_note"
     ),
     adoptable_to_country: CountryCode.optional().describe(
       "ISO country code where dog can be adopted to (e.g., 'GB', 'IE', 'FR')"

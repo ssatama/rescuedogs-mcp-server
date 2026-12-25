@@ -81,7 +81,7 @@ Search for rescue dogs with comprehensive filtering.
 - `energy_level` - low, medium, high (also matches very_high), very_high
 - `experience_level` - first_time_ok, some_experience, experienced_only
 - `home_type` - apartment_ok, house_preferred, house_required. Nearly all dogs are
-  house_preferred, most of them as a guess
+  house_preferred, most of them as a guess. Dogs matching only by a guess say so
 - `adoptable_to_country` - ISO country code (GB, IE, FR, DE)
 - `organization_id` - Restrict to one rescue (see `rescuedogs_list_organizations`)
 - `good_with_kids`, `good_with_dogs`, `good_with_cats` - boolean

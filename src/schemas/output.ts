@@ -123,11 +123,19 @@ const BreedMatchSchema = z
   .optional()
   .describe("How the breed filter was read");
 
+const MatchNotesSchema = z.array(z.string()).optional();
+
 export const SearchDogsOutputShape = {
   breed_match: BreedMatchSchema,
   count: z.number().int().describe("Dogs returned by this call"),
   has_more: z.boolean().describe("Whether increasing offset may return more"),
-  dogs: z.array(DogSummarySchema),
+  dogs: z.array(
+    DogSummarySchema.extend({
+      match_notes: MatchNotesSchema.describe(
+        "Where a filter let through a qualified or unknown answer, such as older children only; tell the adopter"
+      ),
+    })
+  ),
 };
 
 export const MatchPreferencesOutputShape = {
@@ -157,10 +165,9 @@ export const MatchPreferencesOutputShape = {
   dogs: z
     .array(
       DogSummarySchema.extend({
-        match_notes: z
-          .array(z.string())
-          .optional()
-          .describe("What falls short of the stated lifestyle; tell the adopter"),
+        match_notes: MatchNotesSchema.describe(
+          "What falls short of the stated lifestyle; tell the adopter"
+        ),
       })
     )
     .describe("Best matches first"),

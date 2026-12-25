@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dogs found are returned with `incomplete: true`. The
   `matched_criteria` levels are now lists, best first.
 
+- `rescuedogs_search_dogs` adds `match_notes` to dogs that pass a filter on a
+  qualified or guessed answer: "older children only" for `good_with_kids`, or a
+  `home_type` that isn't really known (27 of 46 `apartment_ok` dogs).
+
 ### Fixed
 
 - Profile answers the AI profiler only guessed (confidence 0.5 or lower) are
