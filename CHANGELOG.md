@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-25
+
+Searches find every dog of a breed, lifestyle matching ranks dogs instead of
+ruling them out, and the adoption guide describes the right import rules. Also
+new: where each dog is now, and how many dogs match a search (#140, #141, #142,
+#143).
+
+Entries marked BREAKING can affect code that calls the tools itself. An
+assistant reads the tool definitions afresh and needs no change.
+
 ### Changed
 
 - `rescuedogs_match_preferences` ranks dogs instead of applying every answer as
@@ -20,17 +30,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `rescuedogs_search_dogs` adds `match_notes` to dogs that pass a filter on a
   qualified or guessed answer: "older children only" for `good_with_kids`, or a
   `home_type` that isn't really known (27 of 46 `apartment_ok` dogs).
-- JSON text results are compact and smaller. A list leaves out each dog's
-  description and photo links, which `rescuedogs_get_dog_details` has;
+- **BREAKING:** JSON text results are compact and smaller. A list leaves out each
+  dog's description and photo links, which `rescuedogs_get_dog_details` has;
   `rescuedogs_list_breeds` honours `limit`; `rescuedogs_get_statistics` leaves
   out organization descriptions and links.
-- `rescuedogs_list_breeds` totals cover every breed matching the filters, not
-  only the ones `limit` lets through. In JSON text, `platform` has the totals
-  across all breeds.
+- **BREAKING:** `rescuedogs_list_breeds` totals cover every breed matching the
+  filters, not only the ones `limit` lets through. In JSON text, `platform` has
+  the totals across all breeds, which were at the top level.
+- **BREAKING:** Unknown parameters are rejected. They were silently dropped, so a
+  misnamed filter returned unfiltered dogs.
 
 ### Removed
 
-- `available_region_options` from `rescuedogs_get_filter_counts`. It was always empty.
+- **BREAKING:** `available_region_options` from `rescuedogs_get_filter_counts`. It
+  was always empty.
+- **BREAKING:** Support for Node.js 22.0 to 22.11. `engines` is now `>=22.12.0`, as
+  a dependency (`@hono/node-server` 2.2.0) already requires it.
 
 ### Added
 
@@ -74,8 +89,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   not, and suggests listed breeds for a name it doesn't know.
 - `rescuedogs_get_dog_details` says when a dog is no longer available, with new
   `available` and `status` fields. Delisted dogs looked the same as available ones.
-- Unknown parameters are rejected. They were silently dropped, so a misnamed
-  filter returned unfiltered dogs.
 - Sizes, ages, sexes and breed groups are accepted in any letter case, and an
   invalid one is an error in `rescuedogs_get_filter_counts` instead of being ignored.
 - A country name instead of a two-letter code is rejected with a hint, instead
