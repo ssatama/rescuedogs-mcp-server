@@ -2,6 +2,8 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { apiClient } from "../services/api-client.js";
 import { cacheService } from "../services/cache-service.js";
 import { formatStatisticsMarkdown } from "../services/formatters.js";
+import { EXTRA_GRACE_MS } from "../constants.js";
+import { within } from "../utils/within.js";
 import { GetStatisticsInputSchema } from "../schemas/index.js";
 import { GetStatisticsOutputShape } from "../schemas/output.js";
 
@@ -33,11 +35,12 @@ export function registerGetStatisticsTool(server: McpServer): void {
           >();
 
         if (!stats) {
-          const [totals, dog_locations] = await Promise.all([
-            apiClient.getStatistics(),
-            // An extra: the totals stand without it
-            apiClient.getLocationCounts(true).catch(() => undefined),
-          ]);
+          const locations = apiClient.getLocationCounts(true);
+          // Handled below, once the totals are in
+          locations.catch(() => undefined);
+          const totals = await apiClient.getStatistics();
+          // An extra: the totals stand without it
+          const dog_locations = await within(locations, EXTRA_GRACE_MS);
           stats = { ...totals, dog_locations };
           if (dog_locations) cacheService.setStatistics(stats);
         }

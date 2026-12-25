@@ -37,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `rescuedogs_get_filter_counts`, and the country on every dog. Also new on
   each dog: `listed_on` and its rescuedogs.me page.
 - `rescuedogs_search_dogs` returns the `total` number of matches, and
-  `has_more` is exact.
+  `has_more` no longer promises an empty page.
 - `rescuedogs_get_filter_counts` takes breed group, energy, experience, home
   type and organization filters, and shows organizations and dog locations in
   its markdown.

@@ -290,9 +290,8 @@ No dogs found matching your criteria.
       parts.push(`**Rescue:** ${dog.organization.name} (based in ${dog.organization.country})`);
     }
 
-    parts.push(`**Details:** \`rescuedogs_get_dog_details(slug: "${dog.slug}")\``);
+    parts.push(`**Slug:** \`${dog.slug}\``);
     parts.push(`**Adopt:** ${dog.adoption_url}`);
-    parts.push(`**Page:** ${dogPageUrl(dog)}`);
     parts.push("");
     parts.push("---");
     parts.push("");
@@ -308,7 +307,7 @@ No dogs found matching your criteria.
     parts.push("");
   }
 
-  parts.push("*Use rescuedogs_get_dog_details to see the full profile for any dog.*");
+  parts.push("*Pass a slug to rescuedogs_get_dog_details to see the full profile for that dog.*");
 
   return truncateIfNeeded(parts.join("\n"));
 }

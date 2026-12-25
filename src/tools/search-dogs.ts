@@ -18,7 +18,8 @@ import {
   normalizeCountryForApi,
   normalizeSize,
 } from "../utils/mappings.js";
-import { DISPLAY_LIMITS } from "../constants.js";
+import { within } from "../utils/within.js";
+import { DISPLAY_LIMITS, EXTRA_GRACE_MS } from "../constants.js";
 
 function normalizeOrgName(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, " ");
@@ -71,15 +72,18 @@ export function registerSearchDogsTool(server: McpServer): void {
         // whole roster and hiding every actual Daisy.
         let organizationId = parsed.organization_id;
         let searchQuery = parsed.query;
+        let note: string | undefined;
 
         if (searchQuery && !organizationId) {
           let orgs = cacheService.getOrganizations<Organization[]>();
           if (!orgs) {
-            // Without the list, the query is still a valid text search
+            // Without the list, the query is still a valid text search, but say so
             orgs = await apiClient
               .getOrganizations({ active_only: true }, true)
               .catch(() => undefined);
             if (orgs) cacheService.setOrganizations(orgs);
+            else
+              note = `Rescue names could not be checked just now, so "${searchQuery}" was searched as text. If it is a rescue's name, try again in a moment.`;
           }
 
           const normalizedQuery = normalizeOrgName(searchQuery);
@@ -120,22 +124,24 @@ export function registerSearchDogsTool(server: McpServer): void {
           good_with_dogs: parsed.good_with_dogs,
           good_with_cats: parsed.good_with_cats,
         };
-        const [dogs, counted] = await Promise.all([
-          apiClient.searchDogs({
-            ...filters,
-            sort: parsed.sort ? SORT_MAP[parsed.sort] : undefined,
-            limit: parsed.limit,
-            offset: parsed.offset,
-          }),
-          // The total is an extra: the search stands without it
-          getFilterCounts(filters, true).then((counts) => counts.total).catch(() => undefined),
-        ]);
-        // The counts can be a few minutes old, so what the page itself shows wins
-        const end = parsed.offset + dogs.length;
-        const isLast = dogs.length < parsed.limit;
-        let total = counted;
-        if (isLast && (dogs.length > 0 || parsed.offset === 0)) total = end;
-        else if (total !== undefined && dogs.length > 0) total = Math.max(total, end);
+        const counts = getFilterCounts(filters, true);
+        // Handled below, once the search is done
+        counts.catch(() => undefined);
+        // One more than asked for shows whether there is a next page
+        const found = await apiClient.searchDogs({
+          ...filters,
+          sort: parsed.sort ? SORT_MAP[parsed.sort] : undefined,
+          limit: parsed.limit + 1,
+          offset: parsed.offset,
+        });
+        const dogs = found.slice(0, parsed.limit);
+        const has_more = found.length > parsed.limit;
+        // An extra, so the finished search waits only a moment for it. It can be
+        // a few minutes old, so what the page itself shows wins.
+        let total = (await within(counts, EXTRA_GRACE_MS))?.total;
+        const seen = parsed.offset + found.length;
+        if (!has_more && (found.length > 0 || parsed.offset === 0)) total = seen;
+        else if (total !== undefined && has_more) total = Math.max(total, seen);
 
         const notes = dogs.map((dog) => [...householdNotes(dog, parsed), ...homeNotes(dog, parsed)]);
         const withNotes = <T extends object>(project: (dog: Dog) => T) =>
@@ -145,10 +151,11 @@ export function registerSearchDogsTool(server: McpServer): void {
           }));
 
         const page = {
+          ...(note && { note }),
           ...(breed && { breed_match: breed.match }),
           ...(total !== undefined && { total }),
           count: dogs.length,
-          has_more: !isLast && counted !== end,
+          has_more,
         };
         const structured = {
           ...page,
@@ -178,6 +185,7 @@ export function registerSearchDogsTool(server: McpServer): void {
         content.push({
           type: "text" as const,
           text: [
+            note,
             breed?.match.note,
             formatDogsListMarkdown(
               dogs,

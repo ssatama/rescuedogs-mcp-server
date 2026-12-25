@@ -60,3 +60,6 @@ export const RATE_LIMITS = {
 
 // Wait before trying a failed API request once more
 export const RETRY_DELAY_MS = 1000;
+
+// How long a finished answer waits for something it can do without
+export const EXTRA_GRACE_MS = 1000;

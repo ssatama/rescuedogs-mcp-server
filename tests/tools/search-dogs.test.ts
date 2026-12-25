@@ -160,6 +160,7 @@ describe("rescuedogs_search_dogs handler", () => {
   it("filters by where the dog is and reports the total", async () => {
     vi.mocked(apiClient.searchDogs).mockResolvedValue([
       { ...mockDog, properties: { location_country: "UK" }, created_at: "2026-12-24T15:22:13.6" },
+      mockDog2,
     ]);
     vi.mocked(apiClient.getFilterCounts).mockResolvedValue({ ...mockFilterCounts, total: 568 });
 
@@ -190,29 +191,51 @@ describe("rescuedogs_search_dogs handler", () => {
 
   // The counts are cached for minutes, so they can disagree with the page
   it.each([
-    { counted: 1, offset: 0, dogs: 2, total: 2, has_more: true },
+    { counted: 2, offset: 0, dogs: 3, total: 3, has_more: true },
+    { counted: 9, offset: 0, dogs: 3, total: 9, has_more: true },
+    { counted: 9, offset: 2, dogs: 2, total: 4, has_more: false },
     { counted: 9, offset: 4, dogs: 1, total: 5, has_more: false },
     { counted: 9, offset: 20, dogs: 0, total: 9, has_more: false },
     { counted: 9, offset: 0, dogs: 0, total: 0, has_more: false },
   ])("trusts the page over old counts: $dogs dogs at $offset of $counted", async (c) => {
-    vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog, mockDog2].slice(0, c.dogs));
+    vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog, mockDog2, mockDog].slice(0, c.dogs));
     vi.mocked(apiClient.getFilterCounts).mockResolvedValue({ ...mockFilterCounts, total: c.counted });
 
     const result = await getHandler("rescuedogs_search_dogs")({ limit: 2, offset: c.offset });
 
-    expect(result.structuredContent).toMatchObject({ total: c.total, has_more: c.has_more });
+    // One more than the limit is fetched, to see if there is a next page
+    expect(apiClient.searchDogs).toHaveBeenCalledWith(expect.objectContaining({ limit: 3 }));
+    expect(result.structuredContent).toMatchObject({
+      total: c.total,
+      has_more: c.has_more,
+      count: Math.min(c.dogs, 2),
+    });
   });
 
-  it("still searches when the total or the organizations fail", async () => {
+  it("still searches when the total or the organizations fail, and says so", async () => {
     vi.mocked(cacheService.getOrganizations).mockReturnValue(undefined);
     vi.mocked(apiClient.getOrganizations).mockRejectedValue(new Error("down"));
     vi.mocked(apiClient.getFilterCounts).mockRejectedValue(new Error("down"));
-    vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog]);
+    vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog, mockDog2]);
 
     const result = await getHandler("rescuedogs_search_dogs")({ query: "Luna", limit: 1 });
 
     expect(result.structuredContent).toMatchObject({ count: 1, has_more: true });
     expect(result.structuredContent).not.toHaveProperty("total");
+    // The query may be the name of a rescue
+    expect(result.structuredContent!.note).toContain("Rescue names could not be checked");
+    expect(result.content[0]!.text).toContain("Rescue names could not be checked");
+  });
+
+  it("does not wait long for a slow total", async () => {
+    vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog, mockDog2]);
+    vi.mocked(apiClient.getFilterCounts).mockReturnValue(new Promise(() => {}));
+
+    const started = Date.now();
+    const result = await getHandler("rescuedogs_search_dogs")({ limit: 1 });
+
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(result.structuredContent).toMatchObject({ count: 1, has_more: true });
   });
 
   it('maps age_category "puppy" to "Puppy"', async () => {
@@ -475,7 +498,7 @@ describe("rescuedogs_search_dogs handler", () => {
     const result = await handler({ offset: 10, limit: 5 });
 
     expect(apiClient.searchDogs).toHaveBeenCalledWith(
-      expect.objectContaining({ offset: 10, limit: 5 })
+      expect.objectContaining({ offset: 10, limit: 6 })
     );
     // Markdown should show pagination info
     expect(result.content[0]!.text).toContain("Showing 11-11");
