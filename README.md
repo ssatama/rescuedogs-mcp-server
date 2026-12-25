@@ -205,7 +205,7 @@ Get information about the rescue dog adoption process.
 
 **Parameters:**
 - `topic` - overview, transport, fees, requirements, timeline
-- `country` - ISO code for country-specific info: GB (or UK), IE, DE or FR; other
+- `country` - ISO code for country-specific info: GB (or UK), IE, DE, FR or CH; other
   codes return the general guide
 
 ## Geographic Scope

@@ -1,165 +1,157 @@
+// Import rules checked against the linked official sources in December 2026.
+// The longer version is the European Rescue Guide on rescuedogs.me.
+const FULL_GUIDE = "https://www.rescuedogs.me/guides/european-rescue-guide";
+
 export const ADOPTION_GUIDES: Record<string, string> = {
   overview: `# How Rescue Dog Adoption Works
 
-Adopting a rescue dog from Europe is a rewarding experience. Here's what you need to know:
+1. **Find a dog.** Every listing links to the rescue's own adoption page, where you apply. rescuedogs.me takes no applications or payments.
+2. **Apply.** Most rescues answer within a few days and check references and, for tenants, the landlord's permission.
+3. **Home check.** In person or by video.
+4. **Meet the dog.** In person if the dog is in your country. From abroad this is usually a video call.
+5. **Preparation and transport.** The rescue vaccinates, tests and microchips the dog, handles the import paperwork and books transport.
+6. **Arrival.** Expect 6-10 weeks from application to arrival for a dog from abroad, less for one already in your country.
 
-## The Process
+Before you commit to a dog from abroad, ask for its Mediterranean disease test results and full medical records.
 
-1. **Browse Available Dogs**
-   Use rescuedogs.me to search dogs from vetted rescue organizations across Europe and the UK.
+*Topics: transport (import rules), fees, requirements, timeline. Add country (GB, IE, DE, FR or CH) for national rules.*
+*Full guide: ${FULL_GUIDE}*`,
 
-2. **Submit an Application**
-   When you find a dog you like, click their adoption link to apply directly with the rescue organization.
+  transport: `# Dog Transport and Import Rules
 
-3. **Home Check**
-   Most rescues require a home check (in-person or virtual) to ensure your home is suitable.
+## An adoption is a commercial import, not pet travel
 
-4. **Meet & Greet**
-   Some rescues arrange meet-and-greets. For international adoptions, this may be via video call.
+When you adopt, the dog changes owner and travels without you. That makes the journey a commercial movement, with stricter rules than taking your own dog on holiday. A pet passport or an Animal Health Certificate alone is not enough. The rescue carries the duty to comply, not you, but ask how it does.
 
-5. **Transport Arranged**
-   Once approved, the rescue coordinates transport via approved pet transport services.
+## Moving to another EU country
 
-6. **Welcome Home!**
-   Your new family member arrives with all veterinary documentation.
+[EU rules](https://food.ec.europa.eu/animals/live-animal-movements/dogs-cats-and-ferrets/movements-within-eu_en) require:
+- a microchip, fitted before the rabies vaccination
+- rabies vaccination from 12 weeks of age, at least 21 days before travel
+- the dog's passport and an individual health certificate from an official veterinarian
+- a registered establishment of origin, and notice to the destination through TRACES
+- tapeworm treatment before arriving in Ireland, Finland, Malta, Northern Ireland or Norway
 
-*Use rescuedogs_get_adoption_guide(topic: "transport") for transport details.*
-*Use rescuedogs_get_adoption_guide(topic: "fees") for fee information.*`,
+Dogs from a country not on the EU's list, such as Turkey, also need a rabies antibody blood test and a wait of about three months.
 
-  transport: `# Dog Transport Options
+For Great Britain and Switzerland, which have their own rules, ask for this topic with country GB or CH.
 
-## For UK/EU Adoptions
+## The journey
 
-### Pet Transport Services
-- Professional pet couriers transport dogs safely across Europe
-- Climate-controlled vehicles with regular rest stops
-- Typical journey: 2-5 days depending on origin
+- Most dogs travel by van with individual compartments, 3-5 days from Romania or Spain to the UK, with regular stops
+- Flying is faster but dearer, and airlines restrict flat-faced breeds
 
-### PETS Scheme (UK)
-Since Brexit, dogs entering the UK must:
-- Have a microchip (ISO 11784/11785)
-- Valid rabies vaccination (21+ days before travel)
-- Tapeworm treatment (24-120 hours before arrival)
-- Animal Health Certificate (AHC) from an Official Veterinarian
-
-### EU Pet Passport
-Dogs traveling within the EU use the EU Pet Passport system:
-- Microchip identification
-- Rabies vaccination record
-- Any additional treatments required by destination
-
-### Typical Timeline
-- Application approval: 1-2 weeks
-- Veterinary preparation: 2-4 weeks
-- Transport booking: 1-2 weeks
-- Total: 4-8 weeks typical
-
-*Most rescues handle all paperwork and transport logistics for you.*`,
+*Rules change. The rescue and your veterinary authority have the final word.*
+*Full guide: ${FULL_GUIDE}*`,
 
   fees: `# Adoption Fees Explained
 
-## What's Typically Included
+Most rescues that bring dogs from abroad charge about **£400-610 (€470-715)**, often with transport included. Ask whether it is.
 
-### Standard Adoption Fee: £200-500 (varies by organization)
+*Use rescuedogs_list_organizations for each rescue's usual fee and currency, and the dog's adoption page for the fee that applies.*
 
-This usually covers:
-- **Vaccinations:** Core vaccines (DHPP, rabies)
-- **Microchip:** Permanent identification
-- **Spay/Neuter:** If old enough
-- **Deworming:** Internal parasite treatment
-- **Flea/Tick:** External parasite treatment
-- **Health Check:** Veterinary examination
-- **EU Pet Passport/AHC:** Required documentation
+## Usually included
+- Vaccinations, microchip and passport
+- Neutering, if the dog is old enough
+- Worming and flea treatment
+- For dogs from the south, tests for heartworm, tick-borne diseases and leishmaniasis
+- Import paperwork
 
-### Transport Fee: £100-300 (varies by distance)
+## Ask about
+- Transport, if it is charged separately
+- Which disease tests were done, and the results
+- What happens to the fee if the adoption doesn't work out
 
-- Professional pet transport services
-- Vehicle-based transport (not air)
-- Often included or partially subsidized
+## The first year
+Budget another £1,500-2,000 (€1,755-2,340) for food, insurance, equipment and vet care. A dog with leishmaniasis can cost far more over its life.
 
-### What You'll Pay
-
-| Item | Typical Cost |
-|------|-------------|
-| Adoption Fee | £200-400 |
-| Transport | £100-300 |
-| **Total** | **£300-700** |
-
-*Fees support the rescue's ongoing work saving more dogs.*`,
+*Full guide: ${FULL_GUIDE}*`,
 
   requirements: `# Adoption Requirements
 
-## Standard Requirements
+Each rescue sets its own. Most ask for:
 
-### Home Assessment
-- Safe, secure garden (fencing requirements vary)
-- Dog-friendly environment
-- No rental restrictions on pets
-- Suitable space for dog's size
+## Home
+- A home check, in person or by video
+- Secure fencing, if you have a garden. Not every rescue requires a garden
+- Written permission from the landlord, if you rent
 
-### Household Agreement
-- All household members agree to adoption
-- Existing pets are compatible (sometimes intro required)
-- Plan for dog during work hours
+## Household
+- Everyone in the household agrees
+- Children and pets the dog can live with. Check the dog's profile, and ask the rescue where it says nothing
+- A plan for the hours you are out
 
-### Experience Considerations
-Some dogs may require:
-- Previous dog ownership experience
-- Homes without small children
-- No cats or other small animals
-- Experienced handlers only
+## You
+- ID and proof of address
+- Dog experience, for some dogs
+- A signed adoption contract. Many require the dog to come back to the rescue if you can't keep it
 
-### Practical Requirements
-- Valid ID and proof of address
-- Ability to pay adoption fee upfront
-- Agree to post-adoption check-ins
-- Home visit (virtual or in-person)
-
-*Each rescue has specific requirements. Read individual dog profiles carefully.*`,
+*The dog's adoption page has the requirements that apply.*`,
 
   timeline: `# Typical Adoption Timeline
 
-## Week by Week
+**6-10 weeks** from application to arrival for a dog from abroad:
 
-### Week 1-2: Application
-- Browse available dogs on rescuedogs.me
-- Submit application to rescue
-- Initial screening call/questionnaire
+- **Weeks 1-3: application and home check.** The application takes 1-7 days to review. The home check follows 1-2 weeks after approval.
+- **Weeks 3-6: preparing the dog.** Vaccinations, disease tests and neutering. After a first rabies vaccination the dog must wait 21 days before it can travel.
+- **Weeks 7-10: transport.** A place on a shared van usually takes 2-4 weeks to come up.
 
-### Week 2-3: Home Check
-- Virtual or in-person home assessment
-- Answer questions about your home and lifestyle
-- Discuss specific dog's needs
+**Faster:** 3-4 weeks if the dog is vaccinated and transport is ready, and less for a dog already in your country.
 
-### Week 3-4: Approval & Matching
-- Application approved
-- Dog officially reserved for you
-- Adoption contract signed
+**Slower:** beyond 12 weeks if the van has to fill up, references are late, or the dog needs treatment. A dog that needs a rabies blood test, for example from Turkey, waits about three months more.
 
-### Week 4-6: Veterinary Prep
-- Dog receives final health checks
-- Vaccinations completed
-- Documentation prepared
-- Rabies observation period (if required)
+A puppy from abroad can't arrive before about 15 weeks of age.
 
-### Week 6-8: Transport
-- Transport date confirmed
-- Final paperwork completed
-- Dog travels to you
-
-### Week 8+: Welcome Home!
-- Dog arrives at your home
-- Settling-in period begins
-- Post-adoption support from rescue
-
-## Total Timeline: 6-10 weeks typical
-
-*Some dogs available for faster adoption if already in foster in your country.*`,
-} as const;
+*Full guide: ${FULL_GUIDE}*`,
+};
 
 export const COUNTRY_SPECIFIC_GUIDES: Record<string, string> = {
-  GB: `\n\n## UK-Specific Information\n\n- Dogs must enter through approved UK ports/airports\n- Animal Health Certificate required (replaced EU Pet Passport post-Brexit)\n- 21-day wait after rabies vaccination before travel\n- Tapeworm treatment required 1-5 days before arrival`,
-  IE: `\n\n## Ireland-Specific Information\n\n- EU Pet Passport accepted from EU countries\n- Standard EU pet travel rules apply\n- Rabies vaccination and microchip required`,
-  DE: `\n\n## Germany-Specific Information\n\n- EU Pet Passport system applies\n- Some states have breed-specific legislation\n- Dog tax (Hundesteuer) required in most municipalities`,
-  FR: `\n\n## France-Specific Information\n\n- EU Pet Passport system applies\n- Category 1 & 2 dogs have additional requirements\n- Standard EU pet travel rules`,
-} as const;
+  GB: `
+
+## UK-Specific Information (Great Britain)
+
+Adopting from abroad falls under the [commercial import rules](https://www.gov.uk/guidance/import-live-animals-and-germinal-products-to-great-britain-under-balai-rules), rescue animals included. The pet travel scheme does not apply.
+
+- The rescue needs a health certificate for the dog, registered or approved premises of origin, and must notify APHA through IPAFFS before arrival
+- Microchip, then rabies vaccination from 12 weeks of age, then 21 days before travel
+- Tapeworm treatment by a vet 24-120 hours before arrival (not from Finland, Ireland, Northern Ireland, Malta or Norway)
+- From Romania, Ukraine, Belarus or Poland the importer must have Approved Importer status
+- From Romania the dog must test negative for [Brucella canis](https://www.gov.uk/guidance/brucella-canis-testing-dogs-before-import) before import
+- From a country not on Britain's list, a rabies blood test and a three-month wait
+- Not yet in force as of December 2026: a [2025 Act](https://www.legislation.gov.uk/ukpga/2025/30) that will ban bringing in dogs under six months old
+
+Many UK rescues also list dogs that are already in the country, which need none of this. Northern Ireland follows the EU rules.`,
+  IE: `
+
+## Ireland-Specific Information
+
+EU [commercial movement rules](https://www.gov.ie/en/publication/ffadc-commercial-dog-cat-or-ferret-movements) apply: microchip, rabies vaccination at least 21 days before travel, passport and a TRACES health certificate.
+
+- Tapeworm treatment by a vet 24-120 hours before arrival, recorded in the passport and certificate (not from Finland, Norway, Malta or Northern Ireland)`,
+  DE: `
+
+## Germany-Specific Information
+
+EU commercial movement rules apply: microchip, rabies vaccination at least 21 days before travel, passport and a TRACES health certificate.
+
+- An organization that brings dogs into Germany to rehome them for a fee needs a permit under [§ 11 Tierschutzgesetz](https://www.gesetze-im-internet.de/tierschg/__11.html). Ask to see it
+- [Importing is banned](https://zoll.de/EN/Private-individuals/Travel/Entering-Germany/Restrictions/Dangerous-dogs/dangerous-dogs.html) for Pit Bull Terriers, American Staffordshire Terriers, Staffordshire Bull Terriers, Bull Terriers and their crosses. States restrict further breeds
+- Most municipalities charge a dog tax (Hundesteuer)`,
+  FR: `
+
+## France-Specific Information
+
+EU commercial movement rules apply: microchip, rabies vaccination at least 21 days before travel, passport and a TRACES health certificate.
+
+- [Category 1 dogs may not enter France](https://www.service-public.gouv.fr/particuliers/vosdroits/F35788): dogs without pedigree papers that resemble American Staffordshire Terriers, Mastiffs or Tosas. That can include rescue crosses, so ask before applying
+- Category 2 dogs, such as Rottweilers, may enter under conditions on the owner`,
+  CH: `
+
+## Switzerland-Specific Information
+
+Switzerland is outside the EU. A dog brought in by someone else for you is a [commercial import](https://www.bazg.admin.ch/de/mit-hund-und-katze-in-die-schweiz), not pet travel.
+
+- Contact the Federal Food Safety and Veterinary Office early about the requirements
+- Register as a dog owner with your commune, then have a Swiss vet [register the dog in AMICUS](https://www.blv.admin.ch/blv/de/home/tiere/transport-und-handel/tierverkehrskontrolle/registrierung.html) within ten days of arrival
+- Dogs with cropped ears or docked tails may not be imported`,
+};

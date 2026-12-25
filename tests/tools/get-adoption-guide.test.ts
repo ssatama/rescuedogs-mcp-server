@@ -24,7 +24,7 @@ describe("rescuedogs_get_adoption_guide handler", () => {
     const handler = getHandler("rescuedogs_get_adoption_guide");
     const result = await handler({ topic: "transport" });
 
-    expect(result.content[0]!.text).toContain("Dog Transport Options");
+    expect(result.content[0]!.text).toContain("Dog Transport and Import Rules");
   });
 
   it("returns fees topic content", async () => {
@@ -53,6 +53,27 @@ describe("rescuedogs_get_adoption_guide handler", () => {
     const result = await handler({ topic: "nonexistent_topic" });
 
     expect(result.isError).toBe(true);
+  });
+
+  // Regression: the guide described pet travel, whose documents don't cover a
+  // dog that changes owner
+  it("describes an adoption as a commercial import", async () => {
+    const handler = getHandler("rescuedogs_get_adoption_guide");
+    const transport = await handler({ topic: "transport" });
+    const uk = await handler({ country: "GB" });
+
+    expect(transport.content[0]!.text).toContain("commercial import, not pet travel");
+    expect(uk.content[0]!.text).toContain("IPAFFS");
+    expect(uk.content[0]!.text).toContain("Brucella canis");
+  });
+
+  it.each(["GB", "IE", "DE", "FR", "CH"])("adds entry rules for %s with a source", async (country) => {
+    const handler = getHandler("rescuedogs_get_adoption_guide");
+    const general = await handler({});
+    const result = await handler({ country });
+
+    expect(result.structuredContent).toMatchObject({ country });
+    expect(result.content[0]!.text!.slice(general.content[0]!.text!.length)).toContain("https://");
   });
 
   it('normalizes country "UK" to "GB" for country-specific lookup', async () => {
