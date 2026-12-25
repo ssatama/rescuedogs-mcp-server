@@ -11,9 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `breed` now finds every dog of a breed. It matched only the wording the
   rescue used, so "Labrador Retriever" returned 7 of 39 dogs and "Labrador"
-  none. Part of a name, synonyms ("GSD") and typos work too, in
+  none. Part of a name and synonyms ("GSD") work too, in
   `rescuedogs_search_dogs` and `rescuedogs_get_filter_counts`. A new
-  `breed_match` field says which breed was used and which similar ones were not.
+  `breed_match` field says which breed was used and which similar ones were
+  not, and suggests listed breeds for a name it doesn't know.
 - `rescuedogs_get_dog_details` says when a dog is no longer available, with new
   `available` and `status` fields. Delisted dogs looked the same as available ones.
 - Unknown parameters are rejected. They were silently dropped, so a misnamed

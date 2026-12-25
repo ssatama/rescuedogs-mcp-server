@@ -7,8 +7,10 @@ export interface BreedMatch {
   requested: string;
   /** The listed breed the filter was applied to; absent when none or several fit. */
   matched?: string;
-  /** Other listed breeds the text also fits, e.g. "Collie" and Border Collie. */
+  /** Other listed breeds it could mean, e.g. Border Collie for "Collie". */
   similar: string[];
+  /** For the reader, when the breed wasn't simply taken as typed. */
+  note?: string;
 }
 
 /** The API parameters that carry the breed filter. */
@@ -41,51 +43,82 @@ async function suggestBreeds(key: string): Promise<BreedSuggestion[]> {
  *
  * The API's `breed` parameter is an exact match on the text the rescue wrote,
  * so "German Shepherd Dog" found 25 of 59 dogs and "Labrador" none. The breed
- * lists count `primary_breed`, and the API's suggestions map what people type
- * (part of a name, a synonym, a typo) to those same names.
+ * lists count `primary_breed`, and the API's suggestions map part of a name or
+ * a synonym to those same names.
+ *
+ * Suggestions also include guesses at typos. Those are offered, never applied:
+ * the closest listed name to "Australian Shepherd" can be Anatolian Shepherd.
  */
 export async function resolveBreed(
   requested: string
 ): Promise<{ match: BreedMatch; filter: BreedFilter }> {
   const key = normalizeBreed(requested);
-  const suggestions = key ? await suggestBreeds(key) : [];
+  let suggestions: BreedSuggestion[];
+  try {
+    suggestions = key ? await suggestBreeds(key) : [];
+  } catch {
+    // The search itself may still work, and a full listed name needs no lookup
+    return {
+      match: {
+        requested,
+        similar: [],
+        note: `Breed lookup is unavailable, so only dogs listed exactly as "${requested}" are included.`,
+      },
+      filter: { primary_breed: requested.trim() },
+    };
+  }
 
-  const exact = suggestions.find(
-    (s) =>
-      normalizeBreed(s.name) === key ||
-      (s.matched_synonym != null && normalizeBreed(s.matched_synonym) === key)
-  );
-  const chosen = exact ?? (suggestions.length === 1 ? suggestions[0] : undefined);
+  const names = (term: string | null) => term !== null && normalizeBreed(term) === key;
+  const startsWord = (term: string | null) =>
+    term !== null && ` ${normalizeBreed(term)}`.includes(` ${key}`);
+
+  const partial = suggestions.filter((s) => startsWord(s.name) || startsWord(s.matched_synonym));
+  const chosen =
+    suggestions.find((s) => names(s.name) || names(s.matched_synonym)) ??
+    (partial.length === 1 ? partial[0] : undefined);
   const similar = suggestions.filter((s) => s !== chosen).map((s) => s.name);
+  const list = similar.join(", ");
 
   if (chosen) {
+    const notes = [
+      !names(chosen.name) && `"${requested}" was read as the breed **${chosen.name}**.`,
+      list && `Not included, listed as separate breeds: ${list}.`,
+    ].filter(Boolean);
     return {
-      match: { requested, matched: chosen.name, similar },
+      match: {
+        requested,
+        matched: chosen.name,
+        similar,
+        ...(notes.length > 0 && { note: notes.join(" ") }),
+      },
       filter: { primary_breed: chosen.name },
     };
   }
-  return {
-    match: { requested, similar },
-    // Several breeds ("Shepherd"): text search covers them all. None: the
-    // rescue's own wording ("Podenco x Galgo Español") may still match exactly.
-    filter: similar.length > 0 ? { search: requested } : { breed: requested },
-  };
-}
 
-/** One line telling the reader how the breed was read, when it isn't obvious. */
-export function describeBreedMatch(match: BreedMatch | undefined): string {
-  if (!match) return "";
-  const { requested, matched, similar } = match;
-  const others = similar.join(", ");
-  if (matched) {
-    const read =
-      normalizeBreed(matched) === normalizeBreed(requested)
-        ? ""
-        : `"${requested}" was read as the breed **${matched}**.`;
-    const also = others ? `Not included, listed as separate breeds: ${others}.` : "";
-    return [read, also].filter(Boolean).join(" ");
+  // Several breeds carry the text in their name ("Shepherd"), so a text search
+  // finds them all. It knows no synonyms, hence names only.
+  if (partial.length > 1 && partial.every((s) => startsWord(s.name))) {
+    return {
+      match: {
+        requested,
+        similar,
+        note: `"${requested}" fits several breeds, so this is a text search across them: ${list}.`,
+      },
+      filter: { search: requested.trim() },
+    };
   }
-  return others
-    ? `"${requested}" fits several breeds, so this is a text search across them: ${others}.`
-    : `No listed breed matches "${requested}". Use rescuedogs_list_breeds for the breeds available now.`;
+
+  // The rescue's own wording, as shown on a dog ("Podenco x Galgo Español")
+  return {
+    match: {
+      requested,
+      similar,
+      note: `"${requested}" is not a listed breed, so only dogs whose rescue uses exactly that wording are included. ${
+        list
+          ? `Did you mean: ${list}?`
+          : "Use rescuedogs_list_breeds for the breeds available now."
+      }`,
+    },
+    filter: { breed: requested.trim() },
+  };
 }

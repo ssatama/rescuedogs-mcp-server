@@ -78,6 +78,19 @@ describe("input validation through the SDK", () => {
     expect(isError).toBeUndefined();
   });
 
+  it("treats blank enum values as not set", async () => {
+    const { isError } = await call("rescuedogs_search_dogs", {
+      size: "",
+      sex: " ",
+      age_category: "",
+      breed_group: "",
+    });
+    expect(isError).toBeUndefined();
+    expect(apiClient.searchDogs).toHaveBeenLastCalledWith(
+      expect.objectContaining({ standardized_size: undefined, sex: undefined, breed_group: undefined })
+    );
+  });
+
   it("accepts enum values in any letter case", async () => {
     await call("rescuedogs_search_dogs", {
       size: "small",

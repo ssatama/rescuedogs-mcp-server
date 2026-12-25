@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { apiClient } from "../services/api-client.js";
 import { cacheService } from "../services/cache-service.js";
-import { describeBreedMatch, resolveBreed } from "../services/breed-resolver.js";
+import { resolveBreed } from "../services/breed-resolver.js";
 import { formatDogsListMarkdown } from "../services/formatters.js";
 import { fetchDogImages, type ImageContent } from "../services/image-service.js";
 import { toPublicDog, toPublicDogSummary } from "../services/projection.js";
@@ -158,7 +158,7 @@ export function registerSearchDogsTool(server: McpServer): void {
         content.push({
           type: "text" as const,
           text: [
-            describeBreedMatch(breed?.match),
+            breed?.match.note,
             formatDogsListMarkdown(dogs, {
               offset: parsed.offset ?? 0,
               limit: parsed.limit ?? 10,

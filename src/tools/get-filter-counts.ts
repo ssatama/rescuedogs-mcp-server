@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { apiClient } from "../services/api-client.js";
 import { cacheService } from "../services/cache-service.js";
 import { formatFilterCountsMarkdown } from "../services/formatters.js";
-import { describeBreedMatch, resolveBreed } from "../services/breed-resolver.js";
+import { resolveBreed } from "../services/breed-resolver.js";
 import { GetFilterCountsInputSchema } from "../schemas/index.js";
 import { GetFilterCountsOutputShape } from "../schemas/output.js";
 import {
@@ -100,7 +100,7 @@ export function registerGetFilterCountsTool(server: McpServer): void {
                       null,
                       2
                     )
-                  : [describeBreedMatch(breed?.match), formatFilterCountsMarkdown(counts)]
+                  : [breed?.match.note, formatFilterCountsMarkdown(counts)]
                       .filter(Boolean)
                       .join("\n\n"),
             },

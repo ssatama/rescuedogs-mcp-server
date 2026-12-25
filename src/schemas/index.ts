@@ -1,13 +1,18 @@
 import { z } from "zod";
 
-/** An enum that accepts any letter case and passes on the canonical spelling. */
+/**
+ * An optional enum that accepts any letter case and passes on the canonical
+ * spelling. Blank means "not set", which some clients send for unused fields.
+ */
 function caseInsensitiveEnum<const T extends readonly [string, ...string[]]>(values: T) {
   return z.preprocess(
-    (input) =>
-      typeof input === "string"
-        ? (values.find((v) => v.toLowerCase() === input.trim().toLowerCase()) ?? input)
-        : input,
-    z.enum(values)
+    (input) => {
+      if (typeof input !== "string") return input;
+      const text = input.trim().toLowerCase();
+      if (text === "") return undefined;
+      return values.find((v) => v.toLowerCase() === text) ?? input;
+    },
+    z.enum(values).optional()
   );
 }
 
@@ -27,7 +32,7 @@ export const BREED_GROUPS = [
 const SizeEnum = caseInsensitiveEnum(["Tiny", "Small", "Medium", "Large", "XLarge", "Giant"]);
 const AgeCategoryEnum = caseInsensitiveEnum(["puppy", "young", "adult", "senior"]);
 const BreedGroupEnum = caseInsensitiveEnum(BREED_GROUPS);
-// Empty is accepted as "not set", which some clients send for optional fields
+// Blank means "not set" here too
 const CountryCode = z
   .string()
   .regex(/^([A-Za-z]{2})?$/, "Use a two-letter ISO country code, such as GB or DE");

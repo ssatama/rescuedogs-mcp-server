@@ -117,7 +117,8 @@ const BreedMatchSchema = z
   .object({
     requested: z.string(),
     matched: z.string().optional().describe("Listed breed the filter used; absent if none or several fit"),
-    similar: z.array(z.string()).describe("Other listed breeds the text fits"),
+    similar: z.array(z.string()).describe("Other listed breeds it could mean; not a match"),
+    note: z.string().optional(),
   })
   .optional()
   .describe("How the breed filter was read");
