@@ -115,7 +115,7 @@ A puppy from abroad can't arrive before about 15 weeks of age.
 };
 
 const EU_RULES =
-  "From another EU country the dog needs a microchip, a rabies vaccination at least 21 days before travel, a passport and a TRACES health certificate. From outside the EU, which includes Great Britain but not Northern Ireland, it needs an animal health certificate instead and enters through a border control post, and from some countries a rabies blood test too. The transport topic has both sets of rules.";
+  "Every dog needs a microchip, then a rabies vaccination at least 21 days before travel. From another EU country it also needs a passport and a TRACES health certificate. From outside the EU, which includes Great Britain but not Northern Ireland, an animal health certificate takes the place of those two, the dog enters through a border control post, and from some countries it needs a rabies blood test as well. The transport topic has both sets of rules.";
 
 export const COUNTRY_SPECIFIC_GUIDES: Record<string, string> = {
   GB: `
