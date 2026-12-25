@@ -15,9 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that fall short. Children, pets, country and experience stay strict, with a
   note on a qualified yes such as older children only, and owners also see dogs
   that need less experience than they have. If part of the search fails, the
-  dogs found are returned with `incomplete: true`. The
-  `matched_criteria` levels are now lists, best first.
-
+  dogs found are returned with `incomplete: true`. In `matched_criteria`, "any"
+  marks an answer that sets no limit.
 - `rescuedogs_search_dogs` adds `match_notes` to dogs that pass a filter on a
   qualified or guessed answer: "older children only" for `good_with_kids`, or a
   `home_type` that isn't really known (27 of 46 `apartment_ok` dogs).

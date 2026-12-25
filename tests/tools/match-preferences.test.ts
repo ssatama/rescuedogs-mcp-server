@@ -94,7 +94,7 @@ describe("rescuedogs_match_preferences handler", () => {
     );
 
     const handler = getHandler("rescuedogs_match_preferences");
-    const result = await handler(baseInput);
+    const result = await handler({ ...baseInput, experience: "experienced" });
 
     expect(searches().map((p) => [p.home_type, p.energy_level])).toEqual([
       ["apartment_ok", undefined],
@@ -173,7 +173,7 @@ describe("rescuedogs_match_preferences handler", () => {
     ]);
 
     const handler = getHandler("rescuedogs_match_preferences");
-    const input = { ...baseInput, living_situation: "rural", has_children: true };
+    const input = { ...baseInput, living_situation: "rural", experience: "experienced", has_children: true };
     const dogs = structuredDogs(await handler(input));
 
     // A wide page, as the API can't put the plain yes first
@@ -207,7 +207,11 @@ describe("rescuedogs_match_preferences handler", () => {
     });
 
     const handler = getHandler("rescuedogs_match_preferences");
-    const input = { ...baseInput, living_situation: "rural", activity_level: "very_active" };
+    const input = {
+      living_situation: "rural",
+      activity_level: "very_active",
+      experience: "experienced",
+    };
     const dogs = structuredDogs(await handler(input));
 
     expect(dogs.map((d) => d.match_notes)).toEqual([
@@ -295,7 +299,7 @@ describe("rescuedogs_match_preferences handler", () => {
     const result = await handler({ ...baseInput, living_situation: "rural" });
 
     for (const params of searches()) expect(params.home_type).toBeUndefined();
-    expect(result.structuredContent!.matched_criteria).not.toHaveProperty("home_type");
+    expect(result.structuredContent!.matched_criteria).toMatchObject({ home_type: "any" });
   });
 
   // An active owner suits a very_high dog too; energy_level=high left those out
@@ -303,7 +307,7 @@ describe("rescuedogs_match_preferences handler", () => {
     vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog]);
 
     const handler = getHandler("rescuedogs_match_preferences");
-    await handler({ ...baseInput, living_situation: "rural", activity_level: "active" });
+    await handler({ ...baseInput, living_situation: "rural", activity_level: "active", experience: "experienced" });
 
     expect(searches()[0]!.energy).toBe("high");
     expect(searches()[0]!.energy_level).toBeUndefined();
@@ -321,7 +325,7 @@ describe("rescuedogs_match_preferences handler", () => {
     vi.mocked(apiClient.searchDogs).mockClear();
     const result = await handler({ ...baseInput, experience: "experienced" });
     for (const params of searches()) expect(params.experience_level).toBeUndefined();
-    expect(result.structuredContent!.matched_criteria).not.toHaveProperty("experience_level");
+    expect(result.structuredContent!.matched_criteria).toMatchObject({ experience_level: "any" });
   });
 
   it("never relaxes experience, household or country", async () => {
@@ -356,7 +360,8 @@ describe("rescuedogs_match_preferences handler", () => {
     await handler({ ...baseInput, has_children: true });
 
     expect(apiClient.searchDogs).toHaveBeenCalledWith(
-      expect.objectContaining({ good_with_kids: true })
+      expect.objectContaining({ good_with_kids: true }),
+      true
     );
   });
 
@@ -411,7 +416,8 @@ describe("rescuedogs_match_preferences handler", () => {
     await handler({ ...baseInput, adoptable_to_country: "GB" });
 
     expect(apiClient.searchDogs).toHaveBeenCalledWith(
-      expect.objectContaining({ available_to_country: "UK" })
+      expect.objectContaining({ available_to_country: "UK" }),
+      true
     );
   });
 

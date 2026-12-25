@@ -135,6 +135,14 @@ describe("ApiClient", () => {
     });
   });
 
+  it("searchDogs can give up quickly, without a retry", async () => {
+    mockRequest.mockRejectedValue(createAxiosError(503, { detail: "down" }));
+
+    await expect(apiClient.searchDogs({}, true)).rejects.toThrow("Server error");
+    expect(mockRequest).toHaveBeenCalledOnce();
+    expect(mockRequest.mock.calls[0]![0].timeout).toBeLessThan(10000);
+  });
+
   describe("getBreedStats", () => {
     it("calls correct URL", async () => {
       const mockStats = { total_dogs: 1500 };

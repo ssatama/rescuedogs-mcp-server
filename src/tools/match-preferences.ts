@@ -54,18 +54,13 @@ export function registerMatchPreferencesTool(server: McpServer): void {
             ...(notes.length > 0 && { match_notes: notes }),
           }));
 
-        const experience = EXPERIENCE_ACCEPTED[parsed.experience]!.filter(
-          (level) => level !== undefined
-        );
         const structured = {
           count: dogs.length,
           ...(incomplete && { incomplete }),
           matched_criteria: {
-            ...(parsed.living_situation === "apartment" && {
-              home_type: ["apartment_ok", "house_preferred"],
-            }),
-            energy_level: [...ENERGY_PREFERENCE[parsed.activity_level]!],
-            ...(experience.length > 0 && { experience_level: experience }),
+            home_type: parsed.living_situation === "apartment" ? "apartment_ok" : "any",
+            energy_level: ENERGY_PREFERENCE[parsed.activity_level]![0]!,
+            experience_level: EXPERIENCE_ACCEPTED[parsed.experience]![0] ?? "any",
             // Only filters actually applied: the API ignores false
             ...(parsed.has_children && { good_with_kids: true }),
             ...(parsed.has_other_dogs && { good_with_dogs: true }),

@@ -146,22 +146,18 @@ export const MatchPreferencesOutputShape = {
     .describe("true when part of the search failed, so there may be more or better matches"),
   matched_criteria: z
     .object({
-      home_type: z
-        .array(z.string())
-        .optional()
-        .describe("Best first; absent when any home type was accepted"),
+      home_type: z.string(),
       energy_level: z
-        .array(z.string())
-        .describe('Best first; "high" also matches very_high dogs'),
+        .string()
+        .describe('Profile energy level; "high" also matches very_high dogs'),
       experience_level: z
-        .array(z.string())
-        .optional()
-        .describe("Absent when any level was accepted"),
+        .string()
+        .describe("Dogs that need less experience are included too"),
       good_with_kids: z.boolean().optional(),
       good_with_dogs: z.boolean().optional(),
       good_with_cats: z.boolean().optional(),
     })
-    .describe("What was searched for, from the stated lifestyle"),
+    .describe("The ideal dog for the stated lifestyle; \"any\" where it sets no limit. match_notes say where a dog differs"),
   dogs: z
     .array(
       DogSummarySchema.extend({

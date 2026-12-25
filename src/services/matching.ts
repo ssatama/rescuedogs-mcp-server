@@ -61,14 +61,14 @@ export async function findMatches(
   // Only an apartment narrows the choice. house_required is left out there.
   const homes = apartment ? ["apartment_ok", "house_preferred"] : [undefined];
 
-  const searches = homes.flatMap((home_type) => {
-    // Few enough to fetch whatever their energy, to tell known from guessed
-    const fewDogs = home_type === "apartment_ok";
-    // The energy filter leaves out dogs whose level isn't known, over a third
-    // of them. The search without one picks those up.
-    const energies = fewDogs ? [undefined] : [...suitable, undefined];
-    return energies.flatMap((energy) =>
-      EXPERIENCE_ACCEPTED[experience]!.map((experience_level) => ({
+  const searches = homes.flatMap((home_type) =>
+    EXPERIENCE_ACCEPTED[experience]!.flatMap((experience_level) => {
+      // Under 50 dogs each, so one search takes them all, whatever their energy
+      const fewDogs = home_type === "apartment_ok" || experience_level === "first_time_ok";
+      // The energy filter leaves out dogs whose level isn't known, over a third
+      // of them. The search without one picks those up.
+      const energies = fewDogs ? [undefined] : [...suitable, undefined];
+      return energies.map((energy) => ({
         ...required,
         ...energyFilter(energy),
         home_type,
@@ -76,11 +76,14 @@ export async function findMatches(
         // Most dogs good with children suit older ones only, and the API can't
         // put the plain yes first
         limit: fewDogs || (required.good_with_kids && energy) ? WIDE_PAGE : PAGE,
-      }))
-    );
-  });
-  // Together, as one after another could outlast the client's patience
-  const pages = await Promise.allSettled(searches.map((params) => apiClient.searchDogs(params)));
+      }));
+    })
+  );
+  // Together and without retries: one that is slow or fails must not hold up
+  // what the others found
+  const pages = await Promise.allSettled(
+    searches.map((params) => apiClient.searchDogs(params, true))
+  );
 
   const candidates = new Map<number, Candidate>();
   for (const dog of interleave(pages.map((page) => (page.status === "fulfilled" ? page.value : [])))) {
