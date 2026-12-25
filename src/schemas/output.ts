@@ -40,7 +40,7 @@ const ProfileSchema = z
     good_with_dogs: CompatibilitySchema.optional(),
     good_with_cats: CompatibilitySchema.optional(),
   })
-  .describe("AI-generated personality profile derived from the listing text");
+  .describe("AI-generated personality profile derived from the listing text; what it doesn't say is left out");
 
 const OrganizationSchema = z.object({
   id: z.number().int().describe("Use as organization_id when searching"),
@@ -134,17 +134,32 @@ export const MatchPreferencesOutputShape = {
   count: z.number().int(),
   matched_criteria: z
     .object({
-      home_type: z.string(),
+      home_type: z
+        .array(z.string())
+        .optional()
+        .describe("Best first; absent when any home type was accepted"),
       energy_level: z
-        .string()
-        .describe('Profile energy level; "high" also matches very_high dogs'),
-      experience_level: z.string(),
+        .array(z.string())
+        .describe('Best first; "high" also matches very_high dogs'),
+      experience_level: z
+        .array(z.string())
+        .optional()
+        .describe("Absent when any level was accepted"),
       good_with_kids: z.boolean().optional(),
       good_with_dogs: z.boolean().optional(),
       good_with_cats: z.boolean().optional(),
     })
-    .describe("Filters derived from the stated lifestyle"),
-  dogs: z.array(DogSummarySchema),
+    .describe("What was searched for, from the stated lifestyle"),
+  dogs: z
+    .array(
+      DogSummarySchema.extend({
+        match_notes: z
+          .array(z.string())
+          .optional()
+          .describe("What falls short of the stated lifestyle; tell the adopter"),
+      })
+    )
+    .describe("Best matches first"),
 };
 
 export const GetDogDetailsOutputShape = { dog: DogSchema };

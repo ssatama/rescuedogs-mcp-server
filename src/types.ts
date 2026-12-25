@@ -60,6 +60,8 @@ export interface DogProfilerData {
   good_with_children?: Compatibility | null;
   good_with_dogs?: Compatibility | null;
   good_with_cats?: Compatibility | null;
+  // 0-1 per field; see assessedProfile
+  confidence_scores?: Record<string, unknown> | null;
 }
 
 export interface Organization {

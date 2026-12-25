@@ -12,6 +12,7 @@ import type {
 } from "../types.js";
 import { sizeLabel } from "../utils/mappings.js";
 import { isAvailable } from "./projection.js";
+import { assessedProfile } from "./profile.js";
 
 // Formats the AI profiler block that the API returns inline on every animal.
 function formatProfileSections(data: DogProfilerData, parts: string[]): void {
@@ -143,7 +144,7 @@ export function truncateIfNeeded(text: string): string {
 
 export function formatDogMarkdown(dog: Dog): string {
   const parts: string[] = [];
-  const profile = dog.dog_profiler_data;
+  const profile = assessedProfile(dog.dog_profiler_data);
 
   // Header with name
   parts.push(`# ${dog.name}`);
@@ -230,7 +231,9 @@ export function formatDogMarkdown(dog: Dog): string {
 
 export function formatDogsListMarkdown(
   dogs: Dog[],
-  pagination?: { offset: number; limit: number }
+  pagination?: { offset: number; limit: number },
+  /** Per dog, by position: what falls short of a lifestyle match */
+  notes: string[][] = []
 ): string {
   if (dogs.length === 0) {
     return `# No Dogs Found
@@ -249,7 +252,7 @@ No dogs found matching your criteria.
   parts.push(`# Search Results (${dogs.length} dogs)`);
   parts.push("");
 
-  for (const dog of dogs) {
+  for (const [index, dog] of dogs.entries()) {
     parts.push(`## ${dog.name}`);
     if (dog.dog_profiler_data?.tagline) {
       parts.push(`*${dog.dog_profiler_data.tagline}*`);
@@ -266,6 +269,11 @@ No dogs found matching your criteria.
 
     parts.push(details.join(" | "));
     parts.push("");
+
+    const dogNotes = notes[index];
+    if (dogNotes?.length) {
+      parts.push(`**Not a full match:** ${dogNotes.join("; ")}`);
+    }
 
     if (dog.organization) {
       parts.push(`**From:** ${dog.organization.name} (${dog.organization.country})`);

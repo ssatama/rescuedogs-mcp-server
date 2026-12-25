@@ -11,6 +11,7 @@
  */
 import { describe, it, expect, beforeAll } from "vitest";
 import { apiClient } from "../../src/services/api-client.js";
+import { findMatches } from "../../src/services/matching.js";
 import { resolveBreed } from "../../src/services/breed-resolver.js";
 import { BREED_GROUPS } from "../../src/schemas/index.js";
 import { COMPATIBILITY_LABELS } from "../../src/services/formatters.js";
@@ -151,6 +152,30 @@ describe("live API contract", () => {
       const { breed_groups } = await apiClient.getBreedStats();
       for (const { name } of breed_groups) {
         expect([...BREED_GROUPS, "Unknown"]).toContain(name);
+      }
+    },
+    TIMEOUT
+  );
+
+  it("scores the confidence of profile answers, which hides the guesses", () => {
+    const scored = dogs.filter(
+      (d) => typeof d.dog_profiler_data?.confidence_scores?.energy_level === "number"
+    );
+    expect(scored.length / dogs.length).toBeGreaterThan(0.8);
+  });
+
+  it(
+    "finds dogs for the README's first-time owner in an apartment",
+    async () => {
+      const matches = await findMatches(
+        { living_situation: "apartment", activity_level: "moderate", experience: "first_time" },
+        { sort: "recommended" },
+        5
+      );
+      expect(matches.length).toBeGreaterThan(0);
+      for (const { dog } of matches) {
+        expect(dog.dog_profiler_data?.experience_level).toBe("first_time_ok");
+        expect(dog.dog_profiler_data?.home_type).not.toBe("house_required");
       }
     },
     TIMEOUT

@@ -80,7 +80,8 @@ Search for rescue dogs with comprehensive filtering.
 - `sex` - male, female
 - `energy_level` - low, medium, high (also matches very_high), very_high
 - `experience_level` - first_time_ok, some_experience, experienced_only
-- `home_type` - apartment_ok, house_preferred, house_required
+- `home_type` - apartment_ok, house_preferred, house_required. Nearly all dogs are
+  house_preferred, most of them as a guess
 - `adoptable_to_country` - ISO country code (GB, IE, FR, DE)
 - `organization_id` - Restrict to one rescue (see `rescuedogs_list_organizations`)
 - `good_with_kids`, `good_with_dogs`, `good_with_cats` - boolean
@@ -167,9 +168,11 @@ List rescue organizations with their statistics.
 
 ### rescuedogs_match_preferences
 
-Find dogs for an adopter who describes their lifestyle. Each answer becomes an
-exact-match filter (an experienced adopter sees dogs that need an experienced
-owner); use `rescuedogs_search_dogs` to widen or page through results.
+Find dogs for an adopter who describes their lifestyle. Children, pets, country
+and experience are strict, and owners also see dogs that need less experience
+than they have. Energy and an apartment home are preferences: the best matches
+come first, then the closest others, each saying what differs. Use
+`rescuedogs_search_dogs` for exact filters or to page through results.
 
 ```
 "I live in an apartment, have moderate activity, and am a first-time dog owner"
@@ -341,6 +344,8 @@ src/
 │   ├── cache-service.ts  # In-memory cache with TTL support
 │   ├── formatters.ts     # Markdown formatters for API responses
 │   ├── image-service.ts  # Image fetching and CDN transform URLs
+│   ├── matching.ts       # Ranked lifestyle matching
+│   ├── profile.ts        # Drops profile answers that were only guessed
 │   └── projection.ts     # Allowlisted public shapes for JSON responses
 ├── tools/
 │   ├── index.ts          # Tool registration barrel with logging wrapper

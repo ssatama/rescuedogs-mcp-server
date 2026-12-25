@@ -1,18 +1,17 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { apiClient } from "../services/api-client.js";
+import { findMatches } from "../services/matching.js";
 import { formatDogsListMarkdown } from "../services/formatters.js";
 import { fetchDogImages, type ImageContent } from "../services/image-service.js";
 import { toPublicDog, toPublicDogSummary } from "../services/projection.js";
 import { MatchPreferencesInputSchema } from "../schemas/index.js";
 import { MatchPreferencesOutputShape } from "../schemas/output.js";
 import {
+  ENERGY_PREFERENCE,
+  EXPERIENCE_ACCEPTED,
   normalizeCountryForApi,
-  HOME_TYPE_MAP,
-  ENERGY_LEVEL_MAP,
-  EXPERIENCE_MAP,
-  energyFilter,
 } from "../utils/mappings.js";
 import { DISPLAY_LIMITS } from "../constants.js";
+import type { Dog } from "../types.js";
 
 export function registerMatchPreferencesTool(server: McpServer): void {
   server.registerTool(
@@ -20,7 +19,7 @@ export function registerMatchPreferencesTool(server: McpServer): void {
     {
       title: "Match dogs to lifestyle",
       description:
-        "Find dogs for an adopter who describes their lifestyle rather than concrete criteria: living situation, activity level and dog experience, optionally children, other dogs, cats and the country they live in. Each answer becomes one exact-match filter on the dog's profile - apartment to apartment_ok, either house to house_preferred, rural to house_required; activity to low, medium, high (which includes very_high) or very_high energy; experience to first_time_ok, some_experience or experienced_only - so an experienced adopter is shown only dogs that need an experienced owner. Returns up to 20 dogs (default 5) with no pagination, plus the filters applied as matched_criteria. To widen the match or page through results, use rescuedogs_search_dogs with the filters you want.",
+        "Find dogs for an adopter who describes their lifestyle rather than concrete criteria: living situation, activity level and dog experience, optionally children, other dogs, cats and the country they live in. Children, pets, country and experience are strict: only dogs recorded as suitable are returned, and owners also see dogs that need less experience than they have. Energy and an apartment home are preferences: the best matches come first, then the closest others, each with match_notes on what differs. Returns up to 20 dogs (default 5) with no pagination. To page through results or set exact filters, use rescuedogs_search_dogs.",
       inputSchema: MatchPreferencesInputSchema,
       outputSchema: MatchPreferencesOutputShape,
       annotations: {
@@ -35,32 +34,43 @@ export function registerMatchPreferencesTool(server: McpServer): void {
       try {
         const parsed = MatchPreferencesInputSchema.parse(input);
 
-        const energyLevel = ENERGY_LEVEL_MAP[parsed.activity_level];
-        const dogs = await apiClient.searchDogs({
-          home_type: HOME_TYPE_MAP[parsed.living_situation],
-          ...energyFilter(energyLevel),
-          experience_level: EXPERIENCE_MAP[parsed.experience],
-          available_to_country: normalizeCountryForApi(
-            parsed.adoptable_to_country
-          ),
-          good_with_kids: parsed.has_children,
-          good_with_dogs: parsed.has_other_dogs,
-          good_with_cats: parsed.has_cats,
-          limit: parsed.limit,
-        });
+        const matches = await findMatches(
+          parsed,
+          {
+            available_to_country: normalizeCountryForApi(
+              parsed.adoptable_to_country
+            ),
+            good_with_kids: parsed.has_children,
+            good_with_dogs: parsed.has_other_dogs,
+            good_with_cats: parsed.has_cats,
+            sort: "recommended",
+          },
+          parsed.limit
+        );
+        const dogs = matches.map((m) => m.dog);
+        const withNotes = <T extends object>(project: (dog: Dog) => T) =>
+          matches.map(({ dog, notes }) => ({
+            ...project(dog),
+            ...(notes.length > 0 && { match_notes: notes }),
+          }));
 
+        const experience = EXPERIENCE_ACCEPTED[parsed.experience]!.filter(
+          (level) => level !== undefined
+        );
         const structured = {
           count: dogs.length,
           matched_criteria: {
-            home_type: HOME_TYPE_MAP[parsed.living_situation]!,
-            energy_level: energyLevel!,
-            experience_level: EXPERIENCE_MAP[parsed.experience]!,
+            ...(parsed.living_situation === "apartment" && {
+              home_type: ["apartment_ok", "house_preferred"],
+            }),
+            energy_level: [...ENERGY_PREFERENCE[parsed.activity_level]!],
+            ...(experience.length > 0 && { experience_level: experience }),
             // Only filters actually applied: the API ignores false
             ...(parsed.has_children && { good_with_kids: true }),
             ...(parsed.has_other_dogs && { good_with_dogs: true }),
             ...(parsed.has_cats && { good_with_cats: true }),
           },
-          dogs: dogs.map(toPublicDogSummary),
+          dogs: withNotes(toPublicDogSummary),
         };
 
         if (parsed.response_format === "json") {
@@ -74,7 +84,7 @@ export function registerMatchPreferencesTool(server: McpServer): void {
                   {
                     count: structured.count,
                     matched_criteria: structured.matched_criteria,
-                    dogs: dogs.map(toPublicDog),
+                    dogs: withNotes(toPublicDog),
                   },
                   null,
                   2
@@ -119,10 +129,11 @@ ${compatibilityLines}
           type: "text" as const,
           text:
             header +
-            formatDogsListMarkdown(dogs, {
-              offset: 0,
-              limit: parsed.limit ?? 5,
-            }),
+            formatDogsListMarkdown(
+              dogs,
+              undefined,
+              matches.map((m) => m.notes)
+            ),
         });
 
         // Add images if requested

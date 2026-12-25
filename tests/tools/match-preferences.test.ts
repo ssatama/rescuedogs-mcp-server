@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { createMockServer } from "../helpers/mock-server.js";
-import { mockDog, mockImageContent } from "../fixtures/dogs.js";
+import { mockDog, mockDog2, mockImageContent } from "../fixtures/dogs.js";
 
 vi.mock("../../src/services/api-client.js", () => ({
   apiClient: {
@@ -32,60 +32,117 @@ describe("rescuedogs_match_preferences handler", () => {
     registerMatchPreferencesTool(server);
   });
 
-  it('maps living_situation "apartment" to home_type "apartment_ok"', async () => {
+  const searches = () => vi.mocked(apiClient.searchDogs).mock.calls.map(([params]) => params);
+  const structuredDogs = (result: { structuredContent?: Record<string, unknown> }) =>
+    result.structuredContent!.dogs as Array<{ slug: string; match_notes?: string[] }>;
+
+  it("searches the best fit first and stops once the limit is met", async () => {
     vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog]);
 
     const handler = getHandler("rescuedogs_match_preferences");
-    await handler({ ...baseInput, living_situation: "apartment" });
+    const result = await handler({ ...baseInput, limit: 1 });
 
-    expect(apiClient.searchDogs).toHaveBeenCalledWith(
-      expect.objectContaining({ home_type: "apartment_ok" })
-    );
+    expect(searches()).toEqual([
+      expect.objectContaining({
+        home_type: "apartment_ok",
+        energy_level: "medium",
+        experience_level: "first_time_ok",
+        limit: 1,
+      }),
+    ]);
+    expect(structuredDogs(result)[0]).not.toHaveProperty("match_notes");
   });
 
-  it('maps living_situation "rural" to home_type "house_required"', async () => {
-    vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog]);
+  // Regression: each answer was an exact filter, and this example from the
+  // README matched no dog at all
+  it("follows with the closest dogs, noting what differs", async () => {
+    vi.mocked(apiClient.searchDogs).mockImplementation(async (params) =>
+      params.home_type === "house_preferred" && params.energy_level === "low" ? [mockDog2] : []
+    );
 
     const handler = getHandler("rescuedogs_match_preferences");
-    await handler({ ...baseInput, living_situation: "rural" });
+    const result = await handler(baseInput);
 
-    expect(apiClient.searchDogs).toHaveBeenCalledWith(
-      expect.objectContaining({ home_type: "house_required" })
-    );
+    expect(searches().map((p) => [p.home_type, p.energy_level])).toEqual([
+      ["apartment_ok", "medium"],
+      ["apartment_ok", "low"],
+      ["house_preferred", "medium"],
+      ["house_preferred", "low"],
+    ]);
+    const [dog] = structuredDogs(result);
+    expect(dog!.match_notes).toHaveLength(2);
+    expect(result.content[0]!.text).toContain("**Not a full match:**");
   });
 
-  it('maps activity_level "very_active" to energy_level "very_high"', async () => {
+  it("lists a dog once, under its best fit", async () => {
     vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog]);
 
     const handler = getHandler("rescuedogs_match_preferences");
-    await handler({ ...baseInput, activity_level: "very_active" });
+    const result = await handler(baseInput);
 
-    expect(apiClient.searchDogs).toHaveBeenCalledWith(
-      expect.objectContaining({ energy_level: "very_high" })
-    );
+    expect(structuredDogs(result)).toHaveLength(1);
+    expect(structuredDogs(result)[0]).not.toHaveProperty("match_notes");
+  });
+
+  it("does not filter on home type outside an apartment", async () => {
+    vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog]);
+
+    const handler = getHandler("rescuedogs_match_preferences");
+    const result = await handler({ ...baseInput, living_situation: "rural" });
+
+    for (const params of searches()) expect(params.home_type).toBeUndefined();
+    expect(result.structuredContent!.matched_criteria).not.toHaveProperty("home_type");
   });
 
   // An active owner suits a very_high dog too; energy_level=high left those out
-  it('asks for the "high" energy band, which includes very_high, when activity_level is "active"', async () => {
+  it('asks for the "high" energy band when activity_level is "active"', async () => {
     vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog]);
 
     const handler = getHandler("rescuedogs_match_preferences");
     await handler({ ...baseInput, activity_level: "active" });
 
-    const params = vi.mocked(apiClient.searchDogs).mock.calls[0]![0];
-    expect(params.energy).toBe("high");
-    expect(params.energy_level).toBeUndefined();
+    expect(searches()[0]!.energy).toBe("high");
+    expect(searches()[0]!.energy_level).toBeUndefined();
   });
 
-  it('maps experience "first_time" to experience_level "first_time_ok"', async () => {
-    vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog]);
+  it("shows owners dogs that need less experience than they have", async () => {
+    vi.mocked(apiClient.searchDogs).mockResolvedValue([]);
+    const handler = getHandler("rescuedogs_match_preferences");
+
+    await handler({ ...baseInput, experience: "some" });
+    expect(new Set(searches().map((p) => p.experience_level))).toEqual(
+      new Set(["some_experience", "first_time_ok"])
+    );
+
+    vi.mocked(apiClient.searchDogs).mockClear();
+    const result = await handler({ ...baseInput, experience: "experienced" });
+    for (const params of searches()) expect(params.experience_level).toBeUndefined();
+    expect(result.structuredContent!.matched_criteria).not.toHaveProperty("experience_level");
+  });
+
+  it("never relaxes experience, household or country", async () => {
+    vi.mocked(apiClient.searchDogs).mockResolvedValue([]);
 
     const handler = getHandler("rescuedogs_match_preferences");
-    await handler({ ...baseInput, experience: "first_time" });
+    const result = await handler({
+      ...baseInput,
+      has_children: true,
+      has_other_dogs: true,
+      has_cats: true,
+      adoptable_to_country: "IE",
+    });
 
-    expect(apiClient.searchDogs).toHaveBeenCalledWith(
-      expect.objectContaining({ experience_level: "first_time_ok" })
-    );
+    expect(searches().length).toBeGreaterThan(1);
+    for (const params of searches()) {
+      expect(params).toMatchObject({
+        experience_level: "first_time_ok",
+        good_with_kids: true,
+        good_with_dogs: true,
+        good_with_cats: true,
+        available_to_country: "IE",
+      });
+    }
+    expect(result.content[0]!.text).toContain("No Dogs Found");
   });
 
   it("passes compatibility params (has_children → good_with_kids)", async () => {

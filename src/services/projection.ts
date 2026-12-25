@@ -6,6 +6,7 @@ import type {
   Organization,
 } from "../types.js";
 import { normalizeSize } from "../utils/mappings.js";
+import { assessedProfile } from "./profile.js";
 
 /**
  * Allowlisted views of the API records.
@@ -83,7 +84,8 @@ function compact<T extends object>(value: T): T {
   ) as T;
 }
 
-function toPublicProfile(profile: DogProfilerData): PublicProfile | undefined {
+function toPublicProfile(data: DogProfilerData): PublicProfile | undefined {
+  const profile = assessedProfile(data)!;
   const projected = compact<PublicProfile>({
     tagline: profile.tagline ?? undefined,
     description: profile.description ?? undefined,
@@ -175,7 +177,7 @@ export interface PublicDogSummary {
  * for everything else.
  */
 export function toPublicDogSummary(dog: Dog): PublicDogSummary {
-  const profile = dog.dog_profiler_data;
+  const profile = assessedProfile(dog.dog_profiler_data);
   return {
     slug: dog.slug,
     name: dog.name,
