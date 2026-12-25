@@ -63,6 +63,7 @@ export const SearchDogsInputSchema = z
   .object({
     query: z
       .string()
+      .trim()
       .optional()
       .describe("Text search in dog names and breeds. Descriptions are not searched"),
     breed: BreedName.optional().describe(

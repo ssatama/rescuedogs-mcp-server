@@ -63,6 +63,19 @@ describe("rescuedogs_search_dogs handler", () => {
     });
   });
 
+  it("treats a blank query as not set", async () => {
+    vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog]);
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue([
+      { name: "Siberian Husky", slug: "siberian-husky", count: 15, matched_synonym: null },
+    ]);
+
+    const handler = getHandler("rescuedogs_search_dogs");
+    const result = await handler({ breed: "Husky", query: " " });
+
+    expect(result.isError).toBeUndefined();
+    expect(apiClient.searchDogs).toHaveBeenCalledWith(expect.objectContaining({ search: "Husky" }));
+  });
+
   it("names only breeds with that text when a query rules out the text search", async () => {
     vi.mocked(cacheService.getOrganizations).mockReturnValue([mockOrganization]);
     vi.mocked(apiClient.suggestBreeds).mockResolvedValue([
