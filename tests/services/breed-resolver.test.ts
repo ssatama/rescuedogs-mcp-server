@@ -113,7 +113,31 @@ describe("resolveBreed", () => {
     const { match, filter } = await resolveBreed("shepherd dog");
 
     expect(filter).toEqual({ search: "shepherd dog" });
-    expect(match.note).toContain("(German Shepherd Dog, Belgian Shepherd Dog)");
+    expect(match.note).toContain("part of: German Shepherd Dog, Belgian Shepherd Dog.");
+  });
+
+  // Regression: with its own dogs adopted, a breed must not turn into another
+  it("does not claim a match for a breed that only ends another's name", async () => {
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue([
+      suggestion("Staffordshire Bull Terrier"),
+    ]);
+
+    const { match, filter } = await resolveBreed("Bull Terrier");
+
+    expect(filter).toEqual({ search: "Bull Terrier" });
+    expect(match.matched).toBeUndefined();
+    expect(match.note).toContain("not a listed breed by itself");
+  });
+
+  it("does not apply part of a synonym", async () => {
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue([
+      suggestion("Cane Corso", "italian corso dog"),
+    ]);
+
+    const { match, filter } = await resolveBreed("Italian");
+
+    expect(filter).toEqual({ breed: "Italian" });
+    expect(match.similar).toEqual(["Cane Corso"]);
   });
 
   // The API's closest guess can be another breed altogether

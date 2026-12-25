@@ -69,17 +69,15 @@ export async function resolveBreed(
   }
 
   const names = (term: string | null) => term !== null && normalizeBreed(term) === key;
-  const startsWord = (term: string | null) =>
-    term !== null && ` ${normalizeBreed(term)}`.includes(` ${key}`);
-
-  // A breed that has the text in its name beats one that has it in a synonym:
-  // "Cocker" is Cocker Spaniel, not Cockapoo ("cockerpoo")
-  const byName = suggestions.filter((s) => startsWord(s.name));
-  const partial =
-    byName.length > 0 ? byName : suggestions.filter((s) => startsWord(s.matched_synonym));
+  // Breeds with the typed text at the start of a word in their name
+  const byName = suggestions.filter((s) => ` ${normalizeBreed(s.name)}`.includes(` ${key}`));
+  const [only] = byName.length === 1 ? byName : [];
+  // The start of one breed's name is that breed ("Labrador"). Its end may not
+  // be: with no Bull Terriers listed, "Bull Terrier" is only part of
+  // Staffordshire Bull Terrier.
   const chosen =
     suggestions.find((s) => names(s.name) || names(s.matched_synonym)) ??
-    (partial.length === 1 ? partial[0] : undefined);
+    (only && normalizeBreed(only.name).startsWith(key) ? only : undefined);
   const similar = suggestions.filter((s) => s !== chosen).map((s) => s.name);
   const list = similar.join(", ");
 
@@ -99,14 +97,14 @@ export async function resolveBreed(
     };
   }
 
-  // Several breeds carry the text in their name ("Shepherd"), so a text search
-  // finds them all. It searches dog names too, and knows no synonyms.
-  if (byName.length > 1) {
+  // The text is part of other breeds' names ("Shepherd", "Husky"): a text
+  // search finds them all, dogs with that name included, and claims no match.
+  if (byName.length > 0) {
     return {
       match: {
         requested,
         similar,
-        note: `"${requested}" fits several breeds (${byName.map((s) => s.name).join(", ")}), so this is a text search. It also finds dogs named "${requested}"; set breed to one of these for that breed only.`,
+        note: `"${requested}" is not a listed breed by itself but is part of: ${byName.map((s) => s.name).join(", ")}. This is a text search, which also finds dogs named "${requested}"; set breed to a listed name for that breed only.`,
       },
       filter: { search: requested.trim() },
     };
