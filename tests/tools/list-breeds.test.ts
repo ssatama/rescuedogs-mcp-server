@@ -112,7 +112,7 @@ describe("rescuedogs_list_breeds handler", () => {
     const result = await handler({ min_count: 50, limit: 1 });
 
     expect(result.content[0]!.text).toContain(
-      "Showing the first 1 of 2 breeds matching min_count 50 (120 of 215 dogs). Increase limit to see more."
+      "Showing 1 of 2 breeds matching min_count 50 (120 of 215 dogs). Increase limit to see more."
     );
   });
 
@@ -143,8 +143,33 @@ describe("rescuedogs_list_breeds handler", () => {
     const result = await handler({ response_format: "json" });
 
     const parsed = JSON.parse(result.content[0]!.text!);
-    expect(parsed.total_dogs).toBe(1500);
+    expect(parsed).toMatchObject({ total_dogs: 215, platform: { total_dogs: 1500 } });
     expect(parsed.qualifying_breeds).toHaveLength(2);
+  });
+
+  // Regression: 42 of 98 breeds were missing, with no sign that they were
+  it("lists rare breeds, except by group, which the API doesn't give for them", async () => {
+    const rare = [
+      { primary_breed: "Border Terrier", count: 2 },
+      { primary_breed: "Dalmatian", count: 1 },
+    ];
+    vi.mocked(cacheService.getBreedStats).mockReturnValue({ ...mockBreedStats, other_breeds: rare });
+    const handler = getHandler("rescuedogs_list_breeds");
+
+    const all = await handler({ limit: 1 });
+    expect(all.structuredContent).toMatchObject({
+      total_dogs: 218,
+      unique_breeds: 4,
+      rare_breeds: rare,
+    });
+    expect(all.content[0]!.text).toContain("Border Terrier (2), Dalmatian (1)");
+
+    const atLeastTwo = await handler({ min_count: 2 });
+    expect(atLeastTwo.structuredContent).toMatchObject({ unique_breeds: 3, rare_breeds: [rare[0]] });
+
+    const group = await handler({ breed_group: "Retrievers" });
+    expect(group.structuredContent).toMatchObject({ unique_breeds: 1 });
+    expect(group.structuredContent).not.toHaveProperty("rare_breeds");
   });
 
   it("returns isError on API failure", async () => {

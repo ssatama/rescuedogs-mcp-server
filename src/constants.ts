@@ -12,6 +12,14 @@ export const CACHE_TTL = {
   ORGANIZATIONS: 10 * 60 * 1000, // 10 minutes
   FILTER_COUNTS: 5 * 60 * 1000, // 5 minutes
   IMAGES: 30 * 60 * 1000, // 30 minutes
+  INCOMPLETE: 60 * 1000, // 1 minute, for an answer that is missing an extra
+} as const;
+
+// The server is public, so nothing a caller chooses may grow memory without
+// end. A 640 px photo is about 100 KB as base64.
+export const CACHE_MAX_KEYS = {
+  LOOKUPS: 2000,
+  IMAGES: 300,
 } as const;
 
 /**
@@ -34,6 +42,7 @@ export const DISPLAY_LIMITS = {
   MAX_STATS_ORGANIZATIONS: 5,
   MAX_FILTER_COUNTRIES: 15,
   MAX_FILTER_BREEDS: 10,
+  MAX_FILTER_ORGANIZATIONS: 20,
 } as const;
 
 // Guards a public, unauthenticated endpoint that fronts the rescuedogs API.
@@ -52,3 +61,8 @@ export const RATE_LIMITS = {
 
 // Wait before trying a failed API request once more
 export const RETRY_DELAY_MS = 1000;
+
+// How long a finished answer waits for something it can do without. Counting
+// the dogs for a profile filter takes the API up to 2.6 seconds.
+export const EXTRA_GRACE_MS = 1000;
+export const COUNT_GRACE_MS = 3000;

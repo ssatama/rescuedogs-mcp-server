@@ -70,7 +70,8 @@ describe("rescuedogs_get_filter_counts handler", () => {
       expect.objectContaining({
         age_category: "Puppy",
         sex: "Male",
-      })
+      }),
+      false
     );
   });
 
@@ -85,7 +86,8 @@ describe("rescuedogs_get_filter_counts handler", () => {
     const result = await handler({ current_filters: { breed: "Lab" } });
 
     expect(apiClient.getFilterCounts).toHaveBeenCalledWith(
-      expect.objectContaining({ primary_breed: "Labrador Retriever" })
+      expect.objectContaining({ primary_breed: "Labrador Retriever" }),
+      false
     );
     expect(result.structuredContent).toMatchObject({
       breed_match: { matched: "Labrador Retriever" },
@@ -101,7 +103,8 @@ describe("rescuedogs_get_filter_counts handler", () => {
     await handler({ current_filters: { size: "Tiny" } });
 
     expect(apiClient.getFilterCounts).toHaveBeenCalledWith(
-      expect.objectContaining({ standardized_size: "Small" })
+      expect.objectContaining({ standardized_size: "Small" }),
+      false
     );
   });
 
@@ -115,7 +118,8 @@ describe("rescuedogs_get_filter_counts handler", () => {
 
     expect(apiClient.getFilterCounts).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ good_with_kids: true })
+      expect.objectContaining({ good_with_kids: true }),
+      false
     );
     const [withKids, without] = vi
       .mocked(cacheService.setFilterCounts)

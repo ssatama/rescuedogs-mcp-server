@@ -14,6 +14,23 @@ type ToolResult = {
   isError?: boolean;
 };
 
+// How the API client's error messages start
+const FAILURES = [
+  "Not found",
+  "Invalid request",
+  "Rate limited",
+  "Server error",
+  "Request timeout",
+  "Connection error",
+  "Network error",
+] as const;
+
+/** What kind of failure it was. Not the message, which can quote the input. */
+function failureOf(result: ToolResult): string {
+  const message = result.content[0]?.text?.replace(/^Error: /, "") ?? "";
+  return FAILURES.find((kind) => message.startsWith(kind)) ?? "Other";
+}
+
 type ToolHandler = (...args: unknown[]) => Promise<ToolResult>;
 
 export function wrapWithLogging(server: McpServer): McpServer {
@@ -39,6 +56,7 @@ export function wrapWithLogging(server: McpServer): McpServer {
           tool: toolName,
           duration_ms,
           status,
+          ...(result.isError && { failure: failureOf(result) }),
         });
         return result;
       } catch (error) {

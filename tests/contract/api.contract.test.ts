@@ -102,6 +102,10 @@ describe("live API contract", () => {
       const stats = await apiClient.getBreedStats();
       expect(Array.isArray(stats.qualifying_breeds)).toBe(true);
       expect(typeof stats.total_dogs).toBe("number");
+      // Together, split at 3 dogs, the two lists are (nearly) every breed
+      const listed = stats.qualifying_breeds.length + stats.other_breeds!.length;
+      expect(listed / stats.unique_breeds).toBeGreaterThan(0.9);
+      expect(Math.max(...stats.other_breeds!.map((b) => b.count))).toBeLessThan(3);
     },
     TIMEOUT
   );
@@ -279,6 +283,29 @@ describe("live API contract", () => {
         expect(typeof org.id).toBe("number");
         expect(typeof org.name).toBe("string");
       }
+    },
+    TIMEOUT
+  );
+
+  it(
+    "filter counts total what the same search returns, location included",
+    async () => {
+      const [location] = (await apiClient.getLocationCounts()).filter((c) => c.count < 300);
+      if (!location) throw new Error("no country with fewer than 300 dogs");
+      for (const filters of [
+        { location_country: location.code },
+        { location_country: location.code, energy_level: "medium" },
+        { breed_group: "Hound", energy: "high" },
+        { experience_level: "first_time_ok", home_type: "apartment_ok" },
+      ]) {
+        const [found, counts] = await Promise.all([
+          apiClient.searchDogs({ ...filters, limit: 1000 }),
+          apiClient.getFilterCounts(filters),
+        ]);
+        expect(counts.total, JSON.stringify(filters)).toBe(found.length);
+      }
+      const [dog] = await apiClient.searchDogs({ location_country: location.code, limit: 1 });
+      expect(dog!.properties.location_country).toBe(location.code);
     },
     TIMEOUT
   );

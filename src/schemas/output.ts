@@ -75,6 +75,9 @@ const DogSchema = z.object({
   age_max_months: z.number().optional(),
   sex: z.string().optional(),
   size: z.string().optional(),
+  location_country: z.string().optional().describe("Country the dog is in now; often not the rescue's own"),
+  listed_on: z.string().optional().describe("Date first listed"),
+  rescuedogs_url: z.string(),
   // Nullable on purpose: toPublicDog keeps this field even when upstream sends
   // null, and a required schema would fail the whole page over one bad record.
   adoption_url: z
@@ -105,6 +108,9 @@ const DogSummarySchema = z.object({
   age_text: z.string().optional(),
   sex: z.string().optional(),
   size: z.string().optional(),
+  location_country: z.string().optional().describe("Country the dog is in now"),
+  listed_on: z.string().optional(),
+  rescuedogs_url: z.string(),
   adoption_url: z.string().nullish(),
   tagline: z.string().optional(),
   energy_level: z.string().optional(),
@@ -126,7 +132,9 @@ const BreedMatchSchema = z
 const MatchNotesSchema = z.array(z.string()).optional();
 
 export const SearchDogsOutputShape = {
+  note: z.string().optional().describe("How the query was read, when that is in doubt"),
   breed_match: BreedMatchSchema,
+  total: z.number().int().optional().describe("Dogs matching the search; absent if they couldn't be counted in time"),
   count: z.number().int().describe("Dogs returned by this call"),
   has_more: z.boolean().describe("Whether increasing offset may return more"),
   dogs: z.array(
@@ -179,12 +187,27 @@ export const ListOrganizationsOutputShape = {
 export const GetStatisticsOutputShape = {
   total_dogs: z.number().int(),
   total_organizations: z.number().int(),
-  countries: z.array(z.object({ country: z.string(), count: z.number().int() })),
+  new_this_week: z.number().int(),
+  dog_locations: z
+    .array(z.object({ country: z.string(), count: z.number().int() }))
+    .optional()
+    .describe("Dogs by the country they are in, where recorded"),
+  countries: z
+    .array(z.object({ country: z.string(), count: z.number().int() }))
+    .describe("Dogs by the country their rescue is based in, not where the dogs are"),
+  organizations: z.array(
+    z.object({
+      id: z.number().int(),
+      name: z.string(),
+      country: z.string().nullish(),
+      dog_count: z.number().int(),
+    })
+  ),
 };
 
 export const ListBreedsOutputShape = {
-  total_dogs: z.number().int(),
-  unique_breeds: z.number().int(),
+  total_dogs: z.number().int().describe("Dogs in the breeds matching the filters; dogs of unknown breed are not counted"),
+  unique_breeds: z.number().int().describe("Breeds matching the filters, rare ones included; limit may cut the breeds list"),
   breeds: z.array(
     z.object({
       primary_breed: z.string(),
@@ -196,6 +219,10 @@ export const ListBreedsOutputShape = {
       personality_traits: z.array(z.string()).optional(),
     })
   ),
+  rare_breeds: z
+    .array(z.object({ primary_breed: z.string(), count: z.number().int() }))
+    .optional()
+    .describe("Breeds with 1 or 2 dogs. Absent with breed_group, as their group isn't known"),
 };
 
 const LifestyleCountSchema = z.object({
@@ -233,7 +260,6 @@ export const GetFilterCountsOutputShape = {
   location_country_options: z
     .array(FilterOptionSchema)
     .describe("Countries dogs are currently located in"),
-  available_region_options: z.array(FilterOptionSchema),
 };
 
 export const GetAdoptionGuideOutputShape = {

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
+import { CACHE_MAX_KEYS } from "../../src/constants.js";
 import { CacheService } from "../../src/services/cache-service.js";
 
 describe("CacheService", () => {
@@ -6,6 +7,26 @@ describe("CacheService", () => {
 
   beforeEach(() => {
     cache = new CacheService();
+  });
+
+  it("drops the oldest entry when a cache is full", () => {
+    for (let i = 0; i < CACHE_MAX_KEYS.IMAGES; i++) cache.setImage(`url-${i}`, "data");
+    // Already there, so nothing has to go
+    cache.setImage("url-1", "newer");
+    expect(cache.getImage("url-0")).toBe("data");
+
+    cache.setImage("one-more", "data");
+    expect(cache.getImage("one-more")).toBe("data");
+    expect(cache.getImage("url-0")).toBeUndefined();
+    expect(cache.getImage("url-1")).toBe("newer");
+  });
+
+  it("does not let searches push out shared data", () => {
+    cache.setStatistics({ total_dogs: 1 });
+    for (let i = 0; i <= CACHE_MAX_KEYS.LOOKUPS; i++) cache.setFilterCounts(`${i}`, i);
+
+    expect(cache.getStatistics()).toEqual({ total_dogs: 1 });
+    expect(cache.getFilterCounts(`${CACHE_MAX_KEYS.LOOKUPS}`)).toBe(CACHE_MAX_KEYS.LOOKUPS);
   });
 
   describe("basic operations", () => {

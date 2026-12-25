@@ -89,7 +89,10 @@ export const SearchDogsInputSchema = z
       "Filter by home type. Nearly all dogs are house_preferred, mostly as a guess, so this rarely helps. Dogs that match only by a guess carry a match_note"
     ),
     adoptable_to_country: CountryCode.optional().describe(
-      "ISO country code where dog can be adopted to (e.g., 'GB', 'IE', 'FR')"
+      "ISO code of the country the adopter lives in: only dogs that can go there (e.g., 'GB', 'IE', 'FR')"
+    ),
+    location_country: CountryCode.optional().describe(
+      "ISO code of the country the dog is in now, for dogs that can be met in person or need no import. About 1 dog in 10 has none recorded and is left out"
     ),
     organization_id: z
       .number()
@@ -132,7 +135,7 @@ export const SearchDogsInputSchema = z
       .default(false)
       .describe("Include dog photos in response (opt-in, increases response size). Images returned for up to 5 dogs."),
     image_preset: ImagePresetEnum.default("thumbnail").describe(
-      "Image size preset: 'thumbnail' (200x200) or 'medium' (400x400)"
+      "Image size preset: 'thumbnail' (320 px wide) or 'medium' (640 px wide)"
     ),
     response_format: ResponseFormatEnum.default("markdown").describe(
       "Response format: 'markdown' for human-readable or 'json' for structured data"
@@ -156,7 +159,7 @@ export const GetDogDetailsInputSchema = z
       .default(false)
       .describe("With include_image, embed up to 5 photos from the dog's gallery instead of the main photo alone (larger response)"),
     image_preset: ImagePresetEnum.default("medium").describe(
-      "Image size preset: 'thumbnail' (200x200) or 'medium' (400x400)"
+      "Image size preset: 'thumbnail' (320 px wide) or 'medium' (640 px wide)"
     ),
     response_format: ResponseFormatEnum.default("markdown").describe(
       "Response format: 'markdown' for human-readable or 'json' for structured data"
@@ -206,6 +209,7 @@ export const GetFilterCountsInputSchema = z
         breed: BreedName.optional().describe(
           "Breed name, read as in rescuedogs_search_dogs"
         ),
+        breed_group: BreedGroupEnum.optional(),
         size: SizeEnum.optional().describe(
           "Giant breeds are listed as Large, XLarge (also accepted as Giant) is rarely used, and Tiny counts as Small"
         ),
@@ -214,6 +218,11 @@ export const GetFilterCountsInputSchema = z
         adoptable_to_country: CountryCode.optional().describe(
           "ISO code of the adopter's country (e.g., 'GB', 'IE')"
         ),
+        location_country: CountryCode.optional().describe("ISO code of the country the dog is in"),
+        organization_id: z.number().int().min(1).optional(),
+        energy_level: EnergyLevelEnum.optional(),
+        experience_level: ExperienceLevelEnum.optional(),
+        home_type: HomeTypeEnum.optional(),
         good_with_kids: z
           .boolean()
           .optional()
@@ -239,7 +248,10 @@ export const GetFilterCountsInputSchema = z
 export const ListOrganizationsInputSchema = z
   .object({
     country: CountryCode.optional().describe(
-      "Filter by ISO country code (e.g., 'GB', 'ES', 'RO')"
+      "ISO code of the country the organization is based in (e.g., 'GB', 'ES', 'RO')"
+    ),
+    adoptable_to_country: CountryCode.optional().describe(
+      "ISO code of the country the adopter lives in: only organizations that adopt to it"
     ),
     active_only: z
       .boolean()

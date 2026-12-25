@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { createMockServer } from "../helpers/mock-server.js";
 import {
+  mockFilterCounts,
   mockDog,
   mockDog2,
   mockOrganization,
@@ -12,6 +13,7 @@ vi.mock("../../src/services/api-client.js", () => ({
     searchDogs: vi.fn(),
     getOrganizations: vi.fn(),
     suggestBreeds: vi.fn(),
+    getFilterCounts: vi.fn(),
   },
 }));
 
@@ -19,6 +21,8 @@ vi.mock("../../src/services/cache-service.js", () => ({
   cacheService: {
     getOrganizations: vi.fn(),
     setOrganizations: vi.fn(),
+    getFilterCounts: vi.fn(),
+    setFilterCounts: vi.fn(),
     getBreedSuggestions: vi.fn(),
     setBreedSuggestions: vi.fn(),
   },
@@ -151,6 +155,112 @@ describe("rescuedogs_search_dogs handler", () => {
     expect(result.isError).toBe(true);
     expect(result.content[0]!.text).toContain("German Shepherd Dog, Dutch Shepherd");
     expect(apiClient.searchDogs).not.toHaveBeenCalled();
+  });
+
+  it("filters by where the dog is and reports the total", async () => {
+    vi.mocked(apiClient.searchDogs).mockResolvedValue([
+      { ...mockDog, properties: { location_country: "UK" }, created_at: "2026-12-24T15:22:13.6" },
+      mockDog2,
+    ]);
+    vi.mocked(apiClient.getFilterCounts).mockResolvedValue({ ...mockFilterCounts, total: 568 });
+
+    const handler = getHandler("rescuedogs_search_dogs");
+    const result = await handler({ location_country: "gb", limit: 1, offset: 3 });
+
+    const filters = expect.objectContaining({ location_country: "UK" });
+    expect(apiClient.searchDogs).toHaveBeenCalledWith(filters);
+    // Optional, so it may not hold up the search
+    expect(apiClient.getFilterCounts).toHaveBeenCalledWith(filters, true);
+    expect(result.structuredContent).toMatchObject({
+      total: 568,
+      has_more: true,
+      dogs: [{ location_country: "UK", listed_on: "2026-12-24" }],
+    });
+    expect(result.content[0]!.text).toContain("Showing 4-4 of 568.");
+    expect(result.content[0]!.text).toContain("**Currently in:** UK");
+  });
+
+  it("knows a full last page is the last", async () => {
+    vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog, mockDog2]);
+    vi.mocked(apiClient.getFilterCounts).mockResolvedValue({ ...mockFilterCounts, total: 2 });
+
+    const result = await getHandler("rescuedogs_search_dogs")({ limit: 2 });
+
+    expect(result.structuredContent).toMatchObject({ has_more: false });
+  });
+
+  // The counts are cached for minutes, so they can disagree with the page
+  it.each([
+    { counted: 2, offset: 0, dogs: 3, total: 3, has_more: true },
+    { counted: 9, offset: 0, dogs: 3, total: 9, has_more: true },
+    { counted: 9, offset: 2, dogs: 2, total: 4, has_more: false },
+    { counted: 9, offset: 4, dogs: 1, total: 5, has_more: false },
+    { counted: 9, offset: 20, dogs: 0, total: 9, has_more: false },
+    { counted: 9, offset: 0, dogs: 0, total: 0, has_more: false },
+  ])("trusts the page over old counts: $dogs dogs at $offset of $counted", async (c) => {
+    vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog, mockDog2, mockDog].slice(0, c.dogs));
+    vi.mocked(apiClient.getFilterCounts).mockResolvedValue({ ...mockFilterCounts, total: c.counted });
+
+    const result = await getHandler("rescuedogs_search_dogs")({ limit: 2, offset: c.offset });
+
+    // One more than the limit is fetched, to see if there is a next page
+    expect(apiClient.searchDogs).toHaveBeenCalledWith(expect.objectContaining({ limit: 3 }));
+    expect(result.structuredContent).toMatchObject({
+      total: c.total,
+      has_more: c.has_more,
+      count: Math.min(c.dogs, 2),
+    });
+  });
+
+  it("still searches when the total or the organizations fail, and says so", async () => {
+    vi.mocked(cacheService.getOrganizations).mockReturnValue(undefined);
+    vi.mocked(apiClient.getOrganizations).mockRejectedValue(new Error("down"));
+    vi.mocked(apiClient.getFilterCounts).mockRejectedValue(new Error("down"));
+    vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog, mockDog2]);
+
+    const result = await getHandler("rescuedogs_search_dogs")({ query: "Luna", limit: 1 });
+
+    expect(result.structuredContent).toMatchObject({ count: 1, has_more: true });
+    expect(result.structuredContent).not.toHaveProperty("total");
+    // The query may be the name of a rescue
+    expect(result.structuredContent!.note).toContain("Rescue names could not be checked");
+    expect(result.content[0]!.text).toContain("Rescue names could not be checked");
+  });
+
+  // "Dogs Trust" with a partial breed works once the rescues are known
+  it("says that rescue names weren't checked when that may be why it fails", async () => {
+    vi.mocked(cacheService.getOrganizations).mockReturnValue(undefined);
+    vi.mocked(apiClient.getOrganizations).mockRejectedValue(new Error("down"));
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue([
+      { name: "Labrador Retriever", slug: "labrador-retriever", count: 39, matched_synonym: null },
+    ]);
+
+    const handler = getHandler("rescuedogs_search_dogs");
+    const result = await handler({ query: "Dogs Trust", breed: "Labrador" });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toContain("Rescue names could not be checked");
+    expect(result.content[0]!.text).toContain("Set breed to a listed name");
+  });
+
+  it("does not count when the page shows every match", async () => {
+    vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog, mockDog2]);
+
+    const result = await getHandler("rescuedogs_search_dogs")({ limit: 2 });
+
+    expect(result.structuredContent).toMatchObject({ total: 2, has_more: false });
+    expect(apiClient.getFilterCounts).not.toHaveBeenCalled();
+  });
+
+  it("does not wait long for a slow total", async () => {
+    vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog, mockDog2]);
+    vi.mocked(apiClient.getFilterCounts).mockReturnValue(new Promise(() => {}));
+
+    const started = Date.now();
+    const result = await getHandler("rescuedogs_search_dogs")({ limit: 1 });
+
+    expect(Date.now() - started).toBeLessThan(4000);
+    expect(result.structuredContent).toMatchObject({ count: 1, has_more: true });
   });
 
   it('maps age_category "puppy" to "Puppy"', async () => {
@@ -413,7 +523,7 @@ describe("rescuedogs_search_dogs handler", () => {
     const result = await handler({ offset: 10, limit: 5 });
 
     expect(apiClient.searchDogs).toHaveBeenCalledWith(
-      expect.objectContaining({ offset: 10, limit: 5 })
+      expect.objectContaining({ offset: 10, limit: 6 })
     );
     // Markdown should show pagination info
     expect(result.content[0]!.text).toContain("Showing 11-11");
