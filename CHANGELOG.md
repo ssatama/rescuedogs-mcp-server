@@ -7,8 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `rescuedogs_match_preferences` ranks dogs instead of applying every answer as
+  an exact filter, which left 17 of the 36 combinations without a single dog.
+  Energy and an apartment home are now preferences, with `match_notes` on dogs
+  that fall short. Children, pets, country and experience stay strict, with a
+  note on a qualified yes such as older children only, and owners also see dogs
+  that need less experience than they have. If part of the search fails, the
+  dogs found are returned with `incomplete: true`. In `matched_criteria`, "any"
+  marks an answer that sets no limit.
+- `rescuedogs_search_dogs` adds `match_notes` to dogs that pass a filter on a
+  qualified or guessed answer: "older children only" for `good_with_kids`, or a
+  `home_type` that isn't really known (27 of 46 `apartment_ok` dogs).
+
 ### Fixed
 
+- Profile answers the AI profiler only guessed (confidence 0.5 or lower) are
+  left out, as on rescuedogs.me. About a third of dogs showed a guessed energy
+  level and nearly half a guessed experience level.
 - `breed` now finds every dog of a breed. It matched only the wording the
   rescue used, so "Labrador Retriever" returned 7 of 39 dogs and "Labrador"
   none. Part of a name and synonyms ("GSD") work too, in

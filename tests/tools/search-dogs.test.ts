@@ -43,6 +43,37 @@ describe("rescuedogs_search_dogs handler", () => {
     registerSearchDogsTool(server);
   });
 
+  // Regression: 27 of the API's 46 apartment_ok dogs are guesses, and most
+  // good_with_kids dogs suit older children only
+  it("notes a filter that a dog passes on a guess or a qualified answer", async () => {
+    const profile = { ...mockDog.dog_profiler_data, home_type: "apartment_ok" as const };
+    vi.mocked(apiClient.searchDogs).mockResolvedValue([
+      {
+        ...mockDog,
+        dog_profiler_data: {
+          ...profile,
+          good_with_children: "older_children",
+          confidence_scores: { home_type: 0.4 },
+        },
+      },
+      {
+        ...mockDog2,
+        dog_profiler_data: { ...profile, good_with_children: "yes", confidence_scores: {} },
+      },
+    ]);
+
+    const handler = getHandler("rescuedogs_search_dogs");
+    const result = await handler({ home_type: "apartment_ok", good_with_kids: true });
+
+    const dogs = result.structuredContent!.dogs as Array<{ match_notes?: string[] }>;
+    expect(dogs[0]!.match_notes).toEqual([
+      "children: older children only",
+      "not known whether an apartment suits",
+    ]);
+    expect(dogs[1]).not.toHaveProperty("match_notes");
+    expect(result.content[0]!.text).toContain("**Not a full match:** children: older children only");
+  });
+
   // Regression: `breed` matched only the rescue's own wording, so a name from
   // rescuedogs_list_breeds found a fraction of the dogs counted there
   it("filters by the listed breed, and reports it", async () => {

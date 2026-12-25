@@ -46,25 +46,21 @@ export const SORT_MAP: Record<string, string> = {
   oldest: "age-desc",
 };
 
-// Preference mappings: MCP uses user-friendly values, backend expects internal values
-export const HOME_TYPE_MAP: Record<string, string> = {
-  apartment: "apartment_ok",
-  house_small_garden: "house_preferred",
-  house_large_garden: "house_preferred",
-  rural: "house_required",
+// Lifestyle answers: the energy levels that suit an activity level, best first
+export const ENERGY_PREFERENCE: Record<string, readonly string[]> = {
+  sedentary: ["low", "medium"],
+  moderate: ["medium", "low"],
+  active: ["high", "medium"],
+  very_active: ["very_high", "high"],
 };
 
-export const ENERGY_LEVEL_MAP: Record<string, string> = {
-  sedentary: "low",
-  moderate: "medium",
-  active: "high",
-  very_active: "very_high",
-};
-
-export const EXPERIENCE_MAP: Record<string, string> = {
-  first_time: "first_time_ok",
-  some: "some_experience",
-  experienced: "experienced_only",
+// Owners can take a dog that asks for less experience than they have. An
+// experienced one can take any, so nothing is filtered (undefined), which also
+// keeps dogs whose needed experience isn't recorded.
+export const EXPERIENCE_ACCEPTED: Record<string, ReadonlyArray<string | undefined>> = {
+  first_time: ["first_time_ok"],
+  some: ["some_experience", "first_time_ok"],
+  experienced: [undefined],
 };
 
 // Country code normalization: backend stores "UK", ISO standard is "GB"

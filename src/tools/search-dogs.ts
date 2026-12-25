@@ -2,12 +2,13 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { apiClient } from "../services/api-client.js";
 import { cacheService } from "../services/cache-service.js";
 import { resolveBreed } from "../services/breed-resolver.js";
+import { homeNotes, householdNotes } from "../services/match-notes.js";
 import { formatDogsListMarkdown } from "../services/formatters.js";
 import { fetchDogImages, type ImageContent } from "../services/image-service.js";
 import { toPublicDog, toPublicDogSummary } from "../services/projection.js";
 import { SearchDogsInputSchema } from "../schemas/index.js";
 import { SearchDogsOutputShape } from "../schemas/output.js";
-import type { ImagePreset, Organization } from "../types.js";
+import type { Dog, ImagePreset, Organization } from "../types.js";
 import {
   AGE_CATEGORY_MAP,
   SEX_MAP,
@@ -118,11 +119,18 @@ export function registerSearchDogsTool(server: McpServer): void {
           offset: parsed.offset,
         });
 
+        const notes = dogs.map((dog) => [...householdNotes(dog, parsed), ...homeNotes(dog, parsed)]);
+        const withNotes = <T extends object>(project: (dog: Dog) => T) =>
+          dogs.map((dog, i) => ({
+            ...project(dog),
+            ...(notes[i]!.length > 0 && { match_notes: notes[i] }),
+          }));
+
         const structured = {
           ...(breed && { breed_match: breed.match }),
           count: dogs.length,
           has_more: dogs.length === parsed.limit,
-          dogs: dogs.map(toPublicDogSummary),
+          dogs: withNotes(toPublicDogSummary),
         };
 
         if (parsed.response_format === "json") {
@@ -137,7 +145,7 @@ export function registerSearchDogsTool(server: McpServer): void {
                   {
                     ...(breed && { breed_match: breed.match }),
                     count: dogs.length,
-                    dogs: dogs.map(toPublicDog),
+                    dogs: withNotes(toPublicDog),
                     has_more: dogs.length === parsed.limit,
                   },
                   null,
@@ -159,10 +167,11 @@ export function registerSearchDogsTool(server: McpServer): void {
           type: "text" as const,
           text: [
             breed?.match.note,
-            formatDogsListMarkdown(dogs, {
-              offset: parsed.offset ?? 0,
-              limit: parsed.limit ?? 10,
-            }),
+            formatDogsListMarkdown(
+              dogs,
+              { offset: parsed.offset ?? 0, limit: parsed.limit ?? 10 },
+              notes
+            ),
           ]
             .filter(Boolean)
             .join("\n\n"),

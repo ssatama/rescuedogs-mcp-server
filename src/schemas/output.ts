@@ -40,7 +40,7 @@ const ProfileSchema = z
     good_with_dogs: CompatibilitySchema.optional(),
     good_with_cats: CompatibilitySchema.optional(),
   })
-  .describe("AI-generated personality profile derived from the listing text");
+  .describe("AI-generated personality profile derived from the listing text; what it doesn't say is left out");
 
 const OrganizationSchema = z.object({
   id: z.number().int().describe("Use as organization_id when searching"),
@@ -123,28 +123,50 @@ const BreedMatchSchema = z
   .optional()
   .describe("How the breed filter was read");
 
+const MatchNotesSchema = z.array(z.string()).optional();
+
 export const SearchDogsOutputShape = {
   breed_match: BreedMatchSchema,
   count: z.number().int().describe("Dogs returned by this call"),
   has_more: z.boolean().describe("Whether increasing offset may return more"),
-  dogs: z.array(DogSummarySchema),
+  dogs: z.array(
+    DogSummarySchema.extend({
+      match_notes: MatchNotesSchema.describe(
+        "Where a filter let through a qualified or unknown answer, such as older children only; tell the adopter"
+      ),
+    })
+  ),
 };
 
 export const MatchPreferencesOutputShape = {
   count: z.number().int(),
+  incomplete: z
+    .boolean()
+    .optional()
+    .describe("true when part of the search failed, so there may be more or better matches"),
   matched_criteria: z
     .object({
       home_type: z.string(),
       energy_level: z
         .string()
         .describe('Profile energy level; "high" also matches very_high dogs'),
-      experience_level: z.string(),
+      experience_level: z
+        .string()
+        .describe("Dogs that need less experience are included too"),
       good_with_kids: z.boolean().optional(),
       good_with_dogs: z.boolean().optional(),
       good_with_cats: z.boolean().optional(),
     })
-    .describe("Filters derived from the stated lifestyle"),
-  dogs: z.array(DogSummarySchema),
+    .describe("The ideal dog for the stated lifestyle; \"any\" where it sets no limit. match_notes say where a dog differs"),
+  dogs: z
+    .array(
+      DogSummarySchema.extend({
+        match_notes: MatchNotesSchema.describe(
+          "What falls short of the stated lifestyle; tell the adopter"
+        ),
+      })
+    )
+    .describe("Best matches first"),
 };
 
 export const GetDogDetailsOutputShape = { dog: DogSchema };

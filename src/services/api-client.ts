@@ -4,7 +4,7 @@ import axios, {
   AxiosError,
   AxiosRequestConfig,
 } from "axios";
-import { API_BASE_URL, MAX_BREED_SUGGESTIONS } from "../constants.js";
+import { API_BASE_URL, MAX_BREED_SUGGESTIONS, RETRY_DELAY_MS } from "../constants.js";
 
 const require = createRequire(import.meta.url);
 const { version } = require("../../package.json") as { version: string };
@@ -19,9 +19,9 @@ import type {
 } from "../types.js";
 
 const REQUEST_TIMEOUT = 10000; // 10 seconds
-const RETRY_DELAY_MS = 1000;
-// A search waits for this lookup but works without it, so it gets one short try
+// One short try, for requests whose failure the caller can work around
 const SUGGEST_TIMEOUT = 3000;
+const QUICK_SEARCH_TIMEOUT = 6000;
 
 /** The API's error detail as text; a 422 lists one issue per bad parameter. */
 function detailText(detail: ApiError["detail"] | undefined): string | undefined {
@@ -153,7 +153,7 @@ class ApiClient {
     sort?: string;
     limit?: number;
     offset?: number;
-  }): Promise<Dog[]> {
+  }, quick = false): Promise<Dog[]> {
     // CRITICAL: Always filter for active, available dogs
     const queryParams = new URLSearchParams();
     queryParams.set("status", "available");
@@ -186,10 +186,10 @@ class ApiClient {
     if (params.limit) queryParams.set("limit", params.limit.toString());
     if (params.offset) queryParams.set("offset", params.offset.toString());
 
-    return this.request<Dog[]>({
-      method: "GET",
-      url: `/api/animals/?${queryParams.toString()}`,
-    });
+    const url = `/api/animals/?${queryParams.toString()}`;
+    return quick
+      ? this.request<Dog[]>({ method: "GET", url, timeout: QUICK_SEARCH_TIMEOUT }, false)
+      : this.request<Dog[]>({ method: "GET", url });
   }
 
   async getDogBySlug(slug: string): Promise<Dog> {

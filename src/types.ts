@@ -52,6 +52,7 @@ export interface DogProfilerData {
   medical_needs?: string | null;
   energy_level?: EnergyLevel | null;
   home_type?: HomeType | null;
+  yard_required?: boolean | null;
   experience_level?: ExperienceLevel | null;
   sociability?: string | null;
   trainability?: string | null;
@@ -60,6 +61,8 @@ export interface DogProfilerData {
   good_with_children?: Compatibility | null;
   good_with_dogs?: Compatibility | null;
   good_with_cats?: Compatibility | null;
+  // 0-1 per field; see assessedProfile
+  confidence_scores?: Record<string, unknown> | null;
 }
 
 export interface Organization {

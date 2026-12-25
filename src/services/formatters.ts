@@ -12,6 +12,7 @@ import type {
 } from "../types.js";
 import { sizeLabel } from "../utils/mappings.js";
 import { isAvailable } from "./projection.js";
+import { assessedProfile } from "./profile.js";
 
 // Formats the AI profiler block that the API returns inline on every animal.
 function formatProfileSections(data: DogProfilerData, parts: string[]): void {
@@ -112,21 +113,21 @@ export const COMPATIBILITY_LABELS: Readonly<Record<Compatibility, string | null>
   unknown: null,
 };
 
-function formatCompatibility(data: DogProfilerData): string[] {
-  const label = (v: string | null | undefined): string | null => {
-    if (!v) return null;
-    if (Object.hasOwn(COMPATIBILITY_LABELS, v)) {
-      return COMPATIBILITY_LABELS[v as Compatibility];
-    }
-    const text = v.replace(/_/g, " ");
-    return text.charAt(0).toUpperCase() + text.slice(1);
-  };
+export function compatibilityLabel(value: string | null | undefined): string | null {
+  if (!value) return null;
+  if (Object.hasOwn(COMPATIBILITY_LABELS, value)) {
+    return COMPATIBILITY_LABELS[value as Compatibility];
+  }
+  const text = value.replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
+function formatCompatibility(data: DogProfilerData): string[] {
   return (
     [
-      ["Children", label(data.good_with_children)],
-      ["Dogs", label(data.good_with_dogs)],
-      ["Cats", label(data.good_with_cats)],
+      ["Children", compatibilityLabel(data.good_with_children)],
+      ["Dogs", compatibilityLabel(data.good_with_dogs)],
+      ["Cats", compatibilityLabel(data.good_with_cats)],
     ] as const
   )
     .filter(([, v]) => v !== null)
@@ -143,7 +144,7 @@ export function truncateIfNeeded(text: string): string {
 
 export function formatDogMarkdown(dog: Dog): string {
   const parts: string[] = [];
-  const profile = dog.dog_profiler_data;
+  const profile = assessedProfile(dog.dog_profiler_data);
 
   // Header with name
   parts.push(`# ${dog.name}`);
@@ -230,7 +231,9 @@ export function formatDogMarkdown(dog: Dog): string {
 
 export function formatDogsListMarkdown(
   dogs: Dog[],
-  pagination?: { offset: number; limit: number }
+  pagination?: { offset: number; limit: number },
+  /** Per dog, by position: what falls short of a lifestyle match */
+  notes: string[][] = []
 ): string {
   if (dogs.length === 0) {
     return `# No Dogs Found
@@ -249,7 +252,7 @@ No dogs found matching your criteria.
   parts.push(`# Search Results (${dogs.length} dogs)`);
   parts.push("");
 
-  for (const dog of dogs) {
+  for (const [index, dog] of dogs.entries()) {
     parts.push(`## ${dog.name}`);
     if (dog.dog_profiler_data?.tagline) {
       parts.push(`*${dog.dog_profiler_data.tagline}*`);
@@ -266,6 +269,11 @@ No dogs found matching your criteria.
 
     parts.push(details.join(" | "));
     parts.push("");
+
+    const dogNotes = notes[index];
+    if (dogNotes?.length) {
+      parts.push(`**Not a full match:** ${dogNotes.join("; ")}`);
+    }
 
     if (dog.organization) {
       parts.push(`**From:** ${dog.organization.name} (${dog.organization.country})`);
