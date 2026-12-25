@@ -66,6 +66,7 @@ describe("rescuedogs_get_adoption_guide handler", () => {
     expect(uk.content[0]!.text).toContain("IPAFFS");
     expect(uk.content[0]!.text).toContain("whichever country the dog comes from");
     expect(transport.content[0]!.text).toContain("border control post");
+    expect(transport.content[0]!.text).toContain("24-120 hours");
     expect(uk.content[0]!.text).toContain("Brucella canis");
   });
 

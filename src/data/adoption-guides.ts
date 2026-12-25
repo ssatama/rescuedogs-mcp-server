@@ -21,7 +21,7 @@ Before you commit to a dog from abroad, ask for its Mediterranean disease test r
 
 ## An adoption is a commercial import, not pet travel
 
-When you adopt, the dog changes owner and travels without you. That makes the journey a commercial movement, with stricter rules than taking your own dog on holiday. The papers for travelling with your own pet are not enough. The rescue carries the duty to comply, not you, but ask how it does.
+When you adopt, the dog changes owner and travels without you. That makes the journey a commercial movement, with stricter rules than taking your own dog on holiday. The papers for travelling with your own pet are not enough. The rescue normally handles the transport paperwork, so ask how it does. Some countries also put duties on you, such as registering the dog.
 
 ## Moving to another EU country
 
@@ -31,7 +31,7 @@ When you adopt, the dog changes owner and travels without you. That makes the jo
 - the dog's passport and an individual health certificate from an official veterinarian
 - a registered establishment of origin, which must be approved if it is a shelter or assembly centre
 - notice to the destination through TRACES
-- tapeworm treatment before arriving in Ireland, Finland, Malta, Northern Ireland or Norway
+- tapeworm treatment by a vet 24-120 hours before arriving in Ireland, Finland, Malta, Northern Ireland or Norway
 
 ## Entering the EU from outside it
 
@@ -43,7 +43,7 @@ Dogs from countries such as Bosnia, North Macedonia or Turkey fall under [strict
 - tapeworm treatment, for the same destinations as above
 - from countries not on the EU's [list of those exempt](https://food.ec.europa.eu/animals/live-animal-movements/dogs-cats-and-ferrets/listing-territories-and-non-eu-countries_en), such as Turkey, a rabies antibody blood test at least 30 days after vaccination, then a three-month wait
 
-For Great Britain and Switzerland, which have their own rules, ask for this topic with country GB or CH.
+Great Britain has its own rules, and Switzerland adds steps to the EU ones. Ask for this topic with country GB or CH.
 
 ## The journey
 
@@ -163,7 +163,10 @@ EU commercial movement rules apply. ${EU_RULES}
 
 Switzerland is outside the EU. A dog brought in by someone else for you is a [commercial import](https://www.bazg.admin.ch/de/mit-hund-und-katze-in-die-schweiz), not pet travel.
 
-- Contact the Federal Food Safety and Veterinary Office early about the requirements
+- From the EU, the [same animal health rules](https://www.blv.admin.ch/en/import-animals-and-animal-products-eu) apply as between EU countries: microchip, rabies vaccination at least 21 days before travel, passport and a TRACES health certificate
+- Everyone involved in the import, private people included, must be [registered in TRACES](https://www.blv.admin.ch/de/traces-de) beforehand, in Switzerland through the canton. Ask the rescue who does this
+- From outside the EU, ask the Federal Food Safety and Veterinary Office (BLV) for the rules before you commit to a dog
+- The dog must be declared at customs. If the adoption fee, vet costs and transport together come to more than CHF 150, 8.1% VAT is due
 - Before the dog arrives, register as a dog owner with your commune. You may not import a dog until you have
 - Then have a Swiss vet [register the dog in AMICUS](https://www.blv.admin.ch/blv/de/home/tiere/transport-und-handel/tierverkehrskontrolle/registrierung.html) within ten days of arrival
 - Dogs with cropped ears or docked tails may not be imported`,
