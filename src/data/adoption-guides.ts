@@ -35,7 +35,7 @@ When you adopt, the dog changes owner and travels without you. That makes the jo
 
 ## Entering the EU from outside it
 
-Dogs from countries such as Bosnia, North Macedonia or Turkey fall under [stricter entry rules](https://food.ec.europa.eu/animals/live-animal-movements/dogs-cats-and-ferrets/entry-union_en):
+Dogs from Great Britain, Bosnia, North Macedonia, Turkey and other countries outside the EU fall under [stricter entry rules](https://food.ec.europa.eu/animals/live-animal-movements/dogs-cats-and-ferrets/entry-union_en):
 - the country must be authorised for dog imports, and the establishment of origin registered or approved
 - a microchip, then a rabies vaccination at least 21 days before travel
 - an animal health certificate from the country of origin. An EU pet passport does not replace it
@@ -115,7 +115,7 @@ A puppy from abroad can't arrive before about 15 weeks of age.
 };
 
 const EU_RULES =
-  "From another EU country the dog needs a microchip, a rabies vaccination at least 21 days before travel, a passport and a TRACES health certificate. From outside the EU, such as Bosnia or Turkey, it needs an animal health certificate instead and enters through a border control post, and from some countries a rabies blood test too. The transport topic has both sets of rules.";
+  "From another EU country the dog needs a microchip, a rabies vaccination at least 21 days before travel, a passport and a TRACES health certificate. From outside the EU, which includes Great Britain but not Northern Ireland, it needs an animal health certificate instead and enters through a border control post, and from some countries a rabies blood test too. The transport topic has both sets of rules.";
 
 export const COUNTRY_SPECIFIC_GUIDES: Record<string, string> = {
   GB: `
