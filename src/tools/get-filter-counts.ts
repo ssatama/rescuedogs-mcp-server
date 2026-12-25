@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { apiClient } from "../services/api-client.js";
 import { cacheService } from "../services/cache-service.js";
 import { formatFilterCountsMarkdown } from "../services/formatters.js";
+import { describeBreedMatch, resolveBreed } from "../services/breed-resolver.js";
 import { GetFilterCountsInputSchema } from "../schemas/index.js";
 import { GetFilterCountsOutputShape } from "../schemas/output.js";
 import {
@@ -17,7 +18,7 @@ export function registerGetFilterCountsTool(server: McpServer): void {
     {
       title: "Get filter options",
       description: "Get available filter options with counts based on current filter context, plus the number of matching dogs and how many are good with children, dogs or cats, suit first-time owners, or have low, medium or high energy. Use this to show users valid filter choices that won't result in empty searches.",
-      inputSchema: GetFilterCountsInputSchema.shape,
+      inputSchema: GetFilterCountsInputSchema,
       outputSchema: GetFilterCountsOutputShape,
       annotations: {
         title: "Get filter options",
@@ -32,8 +33,9 @@ export function registerGetFilterCountsTool(server: McpServer): void {
         const parsed = GetFilterCountsInputSchema.parse(input);
 
         const raw = parsed.current_filters || {};
+        const breed = raw.breed ? await resolveBreed(raw.breed) : undefined;
         const params: Parameters<typeof apiClient.getFilterCounts>[0] = {
-          breed: raw.breed,
+          ...breed?.filter,
           standardized_size: normalizeSize(raw.size),
           age_category: raw.age_category
             ? AGE_CATEGORY_MAP[raw.age_category]
@@ -66,6 +68,7 @@ export function registerGetFilterCountsTool(server: McpServer): void {
 
         // Countries sorted by count so the most useful choices come first
         const structured = {
+          ...(breed && { breed_match: breed.match }),
           ...(counts.total !== undefined && { total: counts.total }),
           ...(counts.lifestyle && { lifestyle: counts.lifestyle }),
           size_options: counts.size_options,
@@ -89,6 +92,7 @@ export function registerGetFilterCountsTool(server: McpServer): void {
                 parsed.response_format === "json"
                   ? JSON.stringify(
                       {
+                        ...(breed && { breed_match: breed.match }),
                         ...counts,
                         available_country_options:
                           structured.available_country_options,
@@ -96,7 +100,9 @@ export function registerGetFilterCountsTool(server: McpServer): void {
                       null,
                       2
                     )
-                  : formatFilterCountsMarkdown(counts),
+                  : [describeBreedMatch(breed?.match), formatFilterCountsMarkdown(counts)]
+                      .filter(Boolean)
+                      .join("\n\n"),
             },
           ],
         };

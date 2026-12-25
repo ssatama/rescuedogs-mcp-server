@@ -1,0 +1,107 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+
+vi.mock("../../src/services/api-client.js", () => ({
+  apiClient: { suggestBreeds: vi.fn() },
+}));
+
+import { apiClient } from "../../src/services/api-client.js";
+import { cacheService } from "../../src/services/cache-service.js";
+import { describeBreedMatch, resolveBreed } from "../../src/services/breed-resolver.js";
+
+const suggestion = (name: string, matched_synonym: string | null = null) => ({
+  name,
+  slug: name.toLowerCase().replace(/ /g, "-"),
+  count: 5,
+  matched_synonym,
+});
+
+describe("resolveBreed", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    cacheService.flush();
+  });
+
+  // Regression: "Labrador" matched no dog and "Labrador Retriever" 7 of 39
+  it("reads part of a breed's name as that breed", async () => {
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue([suggestion("Labrador Retriever")]);
+
+    const { match, filter } = await resolveBreed("Labrador");
+
+    expect(filter).toEqual({ primary_breed: "Labrador Retriever" });
+    expect(match).toEqual({ requested: "Labrador", matched: "Labrador Retriever", similar: [] });
+    expect(describeBreedMatch(match)).toContain("**Labrador Retriever**");
+  });
+
+  it("prefers the exact breed and names the ones left out", async () => {
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue([
+      suggestion("Collie"),
+      suggestion("Border Collie"),
+    ]);
+
+    const { match, filter } = await resolveBreed("collie");
+
+    expect(filter).toEqual({ primary_breed: "Collie" });
+    expect(match.similar).toEqual(["Border Collie"]);
+    expect(describeBreedMatch(match)).toBe(
+      "Not included, listed as separate breeds: Border Collie."
+    );
+  });
+
+  it("matches a name typed without its accents", async () => {
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue([
+      suggestion("Podenco"),
+      suggestion("Galgo Español"),
+    ]);
+
+    const { filter } = await resolveBreed("galgo espanol");
+
+    expect(filter).toEqual({ primary_breed: "Galgo Español" });
+  });
+
+  it("takes an exact synonym among several suggestions", async () => {
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue([
+      suggestion("Staffordshire Bull Terrier", "staffy"),
+      suggestion("American Staffordshire Terrier"),
+    ]);
+
+    const { filter } = await resolveBreed("Staffy");
+
+    expect(filter).toEqual({ primary_breed: "Staffordshire Bull Terrier" });
+  });
+
+  it("falls back to a text search when several breeds fit", async () => {
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue([
+      suggestion("German Shepherd Dog"),
+      suggestion("Dutch Shepherd"),
+    ]);
+
+    const { match, filter } = await resolveBreed("Shepherd");
+
+    expect(filter).toEqual({ search: "Shepherd" });
+    expect(match.matched).toBeUndefined();
+    expect(describeBreedMatch(match)).toContain("German Shepherd Dog, Dutch Shepherd");
+  });
+
+  it("keeps the rescue's own wording when no listed breed fits", async () => {
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue([]);
+
+    const { match, filter } = await resolveBreed("Podenco x Galgo Español");
+
+    expect(filter).toEqual({ breed: "Podenco x Galgo Español" });
+    expect(describeBreedMatch(match)).toContain("No listed breed matches");
+  });
+
+  it("caches suggestions across spellings of the same breed", async () => {
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue([suggestion("Poodle")]);
+
+    await resolveBreed("Poodle");
+    await resolveBreed(" poodle ");
+
+    expect(apiClient.suggestBreeds).toHaveBeenCalledOnce();
+  });
+
+  it("asks for nothing when the text has no letters or digits", async () => {
+    await resolveBreed("???");
+    expect(apiClient.suggestBreeds).not.toHaveBeenCalled();
+  });
+});

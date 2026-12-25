@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `breed` now finds every dog of a breed. It matched only the wording the
+  rescue used, so "Labrador Retriever" returned 7 of 39 dogs and "Labrador"
+  none. Part of a name, synonyms ("GSD") and typos work too, in
+  `rescuedogs_search_dogs` and `rescuedogs_get_filter_counts`. A new
+  `breed_match` field says which breed was used and which similar ones were not.
+- `rescuedogs_get_dog_details` says when a dog is no longer available, with new
+  `available` and `status` fields. Delisted dogs looked the same as available ones.
+- Unknown parameters are rejected. They were silently dropped, so a misnamed
+  filter returned unfiltered dogs.
+- Sizes, ages, sexes and breed groups are accepted in any letter case, and an
+  invalid one is an error in `rescuedogs_get_filter_counts` instead of being ignored.
+- A country name instead of a two-letter code is rejected with a hint, instead
+  of matching nothing.
+- API validation errors name the parameter; they read "[object Object]".
+- An empty slug, or one such as "statistics", returns a normal "not found" error.
+- `query` is no longer described as searching descriptions, which it never did.
+
 ## [3.2.2] - 2026-12-02
 
 Shows the API's new `"with_training"` compatibility value, and a security

@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { apiClient } from "../services/api-client.js";
 import { cacheService } from "../services/cache-service.js";
+import { describeBreedMatch, resolveBreed } from "../services/breed-resolver.js";
 import { formatDogsListMarkdown } from "../services/formatters.js";
 import { fetchDogImages, type ImageContent } from "../services/image-service.js";
 import { toPublicDog, toPublicDogSummary } from "../services/projection.js";
@@ -42,7 +43,7 @@ export function registerSearchDogsTool(server: McpServer): void {
       title: "Search rescue dogs",
       description:
         "Search rescue dogs available for adoption from European and UK rescue organizations by concrete criteria: breed, size, age, sex, energy, owner experience, home type, compatibility with children or other pets, and the country the adopter lives in. Every filter given must match. Returns one page of summaries (default 10, up to 50) with has_more; page with offset. A query that is exactly a rescue organization's name returns that organization's dogs instead of a text search. Each result has a slug for rescuedogs_get_dog_details and the rescue's adoption_url. When the adopter describes a lifestyle rather than criteria, rescuedogs_match_preferences fits better; when a search returns nothing, rescuedogs_get_filter_counts shows which values still have dogs.",
-      inputSchema: SearchDogsInputSchema.shape,
+      inputSchema: SearchDogsInputSchema,
       outputSchema: SearchDogsOutputShape,
       annotations: {
         title: "Search rescue dogs",
@@ -87,9 +88,17 @@ export function registerSearchDogsTool(server: McpServer): void {
           }
         }
 
+        const breed = parsed.breed ? await resolveBreed(parsed.breed) : undefined;
+        if (breed?.filter.search && searchQuery) {
+          // Both need the API's one text search
+          throw new Error(
+            `"${parsed.breed}" fits several breeds: ${breed.match.similar.join(", ")}. Set breed to one of them, or leave out query.`
+          );
+        }
+
         const dogs = await apiClient.searchDogs({
           search: searchQuery,
-          breed: parsed.breed,
+          ...breed?.filter,
           breed_group: parsed.breed_group,
           standardized_size: normalizeSize(parsed.size),
           age_category: mappedAgeCategory,
@@ -110,6 +119,7 @@ export function registerSearchDogsTool(server: McpServer): void {
         });
 
         const structured = {
+          ...(breed && { breed_match: breed.match }),
           count: dogs.length,
           has_more: dogs.length === parsed.limit,
           dogs: dogs.map(toPublicDogSummary),
@@ -125,6 +135,7 @@ export function registerSearchDogsTool(server: McpServer): void {
                 type: "text" as const,
                 text: JSON.stringify(
                   {
+                    ...(breed && { breed_match: breed.match }),
                     count: dogs.length,
                     dogs: dogs.map(toPublicDog),
                     has_more: dogs.length === parsed.limit,
@@ -146,10 +157,15 @@ export function registerSearchDogsTool(server: McpServer): void {
         // Add text content
         content.push({
           type: "text" as const,
-          text: formatDogsListMarkdown(dogs, {
-            offset: parsed.offset ?? 0,
-            limit: parsed.limit ?? 10,
-          }),
+          text: [
+            describeBreedMatch(breed?.match),
+            formatDogsListMarkdown(dogs, {
+              offset: parsed.offset ?? 0,
+              limit: parsed.limit ?? 10,
+            }),
+          ]
+            .filter(Boolean)
+            .join("\n\n"),
         });
 
         // Add images if requested

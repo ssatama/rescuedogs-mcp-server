@@ -11,6 +11,7 @@ vi.mock("../../src/services/api-client.js", () => ({
   apiClient: {
     searchDogs: vi.fn(),
     getOrganizations: vi.fn(),
+    suggestBreeds: vi.fn(),
   },
 }));
 
@@ -18,6 +19,8 @@ vi.mock("../../src/services/cache-service.js", () => ({
   cacheService: {
     getOrganizations: vi.fn(),
     setOrganizations: vi.fn(),
+    getBreedSuggestions: vi.fn(),
+    setBreedSuggestions: vi.fn(),
   },
 }));
 
@@ -40,16 +43,39 @@ describe("rescuedogs_search_dogs handler", () => {
     registerSearchDogsTool(server);
   });
 
-  it("calls searchDogs with correct params", async () => {
+  // Regression: `breed` matched only the rescue's own wording, so a name from
+  // rescuedogs_list_breeds found a fraction of the dogs counted there
+  it("filters by the listed breed, and reports it", async () => {
     vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog]);
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue([
+      { name: "Golden Retriever", slug: "golden-retriever", count: 2, matched_synonym: null },
+    ]);
 
     const handler = getHandler("rescuedogs_search_dogs");
     const result = await handler({ breed: "Golden Retriever" });
 
     expect(apiClient.searchDogs).toHaveBeenCalledWith(
-      expect.objectContaining({ breed: "Golden Retriever" })
+      expect.objectContaining({ primary_breed: "Golden Retriever" })
     );
     expect(result.isError).toBeUndefined();
+    expect(result.structuredContent).toMatchObject({
+      breed_match: { requested: "Golden Retriever", matched: "Golden Retriever" },
+    });
+  });
+
+  it("asks for one breed when an ambiguous breed comes with a query", async () => {
+    vi.mocked(cacheService.getOrganizations).mockReturnValue([mockOrganization]);
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue([
+      { name: "German Shepherd Dog", slug: "german-shepherd-dog", count: 59, matched_synonym: null },
+      { name: "Dutch Shepherd", slug: "dutch-shepherd", count: 1, matched_synonym: null },
+    ]);
+
+    const handler = getHandler("rescuedogs_search_dogs");
+    const result = await handler({ breed: "Shepherd", query: "Rex" });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toContain("German Shepherd Dog, Dutch Shepherd");
+    expect(apiClient.searchDogs).not.toHaveBeenCalled();
   });
 
   it('maps age_category "puppy" to "Puppy"', async () => {

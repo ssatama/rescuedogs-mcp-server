@@ -70,8 +70,9 @@ Search for rescue dogs with comprehensive filtering.
 ```
 
 **Parameters:**
-- `query` - Free-text search
-- `breed` - Filter by breed name
+- `query` - Text search in dog names and breeds
+- `breed` - A breed from `rescuedogs_list_breeds`, part of its name or a synonym
+  ("Labrador", "GSD", "Mixed"). `breed_match` in the result says how it was read
 - `breed_group` - Filter by breed group: Designer/Hybrid, Guardian, Herding, Hound, Mixed, Non-Sporting, Sporting, Terrier, Toy, Working
 - `size` - Small, Medium, Large. Giant breeds are listed as Large; XLarge (also
   accepted as Giant) is rarely used. Tiny is searched as Small
@@ -336,6 +337,7 @@ src/
 │   └── index.ts          # Zod input schemas for all tools
 ├── services/
 │   ├── api-client.ts     # Axios-based API client with retry logic
+│   ├── breed-resolver.ts # Maps a typed breed to the API filter for it
 │   ├── cache-service.ts  # In-memory cache with TTL support
 │   ├── formatters.ts     # Markdown formatters for API responses
 │   ├── image-service.ts  # Image fetching and CDN transform URLs

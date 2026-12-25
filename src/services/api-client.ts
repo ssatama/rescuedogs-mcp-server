@@ -12,6 +12,7 @@ import type {
   Dog,
   Organization,
   BreedStats,
+  BreedSuggestion,
   Statistics,
   FilterCountsResponse,
   ApiError,
@@ -19,6 +20,14 @@ import type {
 
 const REQUEST_TIMEOUT = 10000; // 10 seconds
 const RETRY_DELAY_MS = 1000;
+
+/** The API's error detail as text; a 422 lists one issue per bad parameter. */
+function detailText(detail: ApiError["detail"] | undefined): string | undefined {
+  if (!Array.isArray(detail)) return detail;
+  return detail
+    .map(({ loc, msg }) => [loc?.at(-1), msg].filter(Boolean).join(": "))
+    .join("; ");
+}
 
 class ApiClient {
   private client: AxiosInstance;
@@ -73,13 +82,13 @@ class ApiClient {
 
         if (status === 404) {
           return new Error(
-            `Not found: ${data?.detail || "The requested resource was not found"}`
+            `Not found: ${detailText(data?.detail) || "The requested resource was not found"}`
           );
         }
 
         if (status === 422) {
           return new Error(
-            `Invalid request: ${data?.detail || "Validation error"}`
+            `Invalid request: ${detailText(data?.detail) || "Validation error"}`
           );
         }
 
@@ -96,7 +105,7 @@ class ApiClient {
         }
 
         return new Error(
-          data?.detail || `API error (${status}): ${axiosError.message}`
+          detailText(data?.detail) || `API error (${status}): ${axiosError.message}`
         );
       }
 
@@ -125,6 +134,7 @@ class ApiClient {
   async searchDogs(params: {
     search?: string;
     breed?: string;
+    primary_breed?: string;
     breed_group?: string;
     standardized_size?: string;
     age_category?: string;
@@ -151,6 +161,7 @@ class ApiClient {
 
     if (params.search) queryParams.set("search", params.search);
     if (params.breed) queryParams.set("breed", params.breed);
+    if (params.primary_breed) queryParams.set("primary_breed", params.primary_breed);
     if (params.breed_group) queryParams.set("breed_group", params.breed_group);
     if (params.standardized_size)
       queryParams.set("standardized_size", params.standardized_size);
@@ -180,10 +191,25 @@ class ApiClient {
   }
 
   async getDogBySlug(slug: string): Promise<Dog> {
-    return this.request<Dog>({
+    const dog = await this.request<Dog>({
       method: "GET",
       url: `/api/animals/${encodeURIComponent(slug)}`,
     });
+    // A "slug" such as "statistics" is another endpoint, which answers 200
+    if (typeof dog?.slug !== "string") {
+      throw new Error(`Not found: no dog has the slug "${slug}"`);
+    }
+    return dog;
+  }
+
+  /** Listed breeds matching a name, part of one, a synonym or a typo; best first. */
+  async suggestBreeds(query: string): Promise<BreedSuggestion[]> {
+    const queryParams = new URLSearchParams({ q: query, limit: "10" });
+    const { breeds } = await this.request<{ breeds: BreedSuggestion[] }>({
+      method: "GET",
+      url: `/api/search/suggest?${queryParams.toString()}`,
+    });
+    return breeds;
   }
 
   async getBreedStats(): Promise<BreedStats> {
@@ -203,6 +229,7 @@ class ApiClient {
   async getFilterCounts(params?: {
     search?: string;
     breed?: string;
+    primary_breed?: string;
     standardized_size?: string;
     age_category?: string;
     sex?: string;
@@ -218,6 +245,7 @@ class ApiClient {
 
     if (params?.search) queryParams.set("search", params.search);
     if (params?.breed) queryParams.set("breed", params.breed);
+    if (params?.primary_breed) queryParams.set("primary_breed", params.primary_breed);
     if (params?.standardized_size)
       queryParams.set("standardized_size", params.standardized_size);
     if (params?.age_category) queryParams.set("age_category", params.age_category);

@@ -156,6 +156,35 @@ describe("rescuedogs_get_dog_details handler", () => {
     expect(parsed).not.toHaveProperty("dog_profiler_data");
   });
 
+  // The dog endpoint answers for delisted dogs too, with their old adoption link
+  it.each([
+    { status: "unknown", active: false, availability_confidence: "low" },
+    { status: "adopted" },
+    { active: false },
+    { availability_confidence: "low" },
+  ])("says when the dog is no longer available: %o", async (state) => {
+    vi.mocked(apiClient.getDogBySlug).mockResolvedValue({ ...mockDog, ...state });
+
+    const handler = getHandler("rescuedogs_get_dog_details");
+    const result = await handler({ slug: "buddy-1", include_image: false });
+
+    expect(result.structuredContent).toMatchObject({ dog: { available: false } });
+    const text = result.content[0]!.text!;
+    expect(text).toContain("**Not currently available");
+    expect(text).not.toContain("Apply to adopt");
+  });
+
+  it("reports an available dog as available", async () => {
+    vi.mocked(apiClient.getDogBySlug).mockResolvedValue({ ...mockDog, active: true });
+
+    const handler = getHandler("rescuedogs_get_dog_details");
+    const result = await handler({ slug: "buddy-1", include_image: false });
+
+    expect(result.structuredContent).toMatchObject({ dog: { available: true, status: "available" } });
+    expect(result.content[0]!.text).toContain("Apply to adopt Buddy");
+    expect(result.content[0]!.text).not.toContain("Not currently available");
+  });
+
   it("fetches the dog in a single request", async () => {
     vi.mocked(apiClient.getDogBySlug).mockResolvedValue(mockDog);
 
