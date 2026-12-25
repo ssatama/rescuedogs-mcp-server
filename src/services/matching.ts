@@ -79,10 +79,11 @@ export async function findMatches(
       }));
     })
   );
-  // Together and without retries: one that is slow or fails must not hold up
-  // what the others found
+  // Together, and without retries where others can cover: one that is slow or
+  // fails must not hold up what they found
+  const quick = searches.length > 1;
   const pages = await Promise.allSettled(
-    searches.map((params) => apiClient.searchDogs(params, true))
+    searches.map((params) => apiClient.searchDogs(params, quick))
   );
 
   const candidates = new Map<number, Candidate>();

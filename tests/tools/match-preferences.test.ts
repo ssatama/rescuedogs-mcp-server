@@ -272,6 +272,19 @@ describe("rescuedogs_match_preferences handler", () => {
     expect(result.structuredContent!.incomplete).toBe(true);
   });
 
+  it("retries only a search that no other can cover for", async () => {
+    vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog]);
+    const quick = () => vi.mocked(apiClient.searchDogs).mock.calls.map(([, flag]) => flag);
+
+    const handler = getHandler("rescuedogs_match_preferences");
+    await handler({ ...baseInput, living_situation: "rural" });
+    expect(quick()).toEqual([false]);
+
+    vi.mocked(apiClient.searchDogs).mockClear();
+    await handler(baseInput);
+    expect(quick()).toEqual([true, true]);
+  });
+
   it("reports the error when every search fails", async () => {
     vi.mocked(apiClient.searchDogs).mockRejectedValue(new Error("Rate limited"));
 
