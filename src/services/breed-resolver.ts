@@ -18,6 +18,8 @@ interface BreedMatch {
 interface BreedFilter {
   primary_breed?: string;
   search?: string;
+  /** Exact, letter case included: the rescue's own wording */
+  breed?: string;
 }
 
 // Lowercase, accents dropped, punctuation to spaces: as the API compares breeds
@@ -64,9 +66,22 @@ async function suggestBreeds(key: string): Promise<BreedSuggestion[]> {
  * the closest listed name to "Australian Shepherd" can be Anatolian Shepherd.
  */
 export async function resolveBreed(
-  requested: string
-): Promise<{ match: BreedMatch; filter: BreedFilter; lookupFailed?: true }> {
+  requested: string,
+  /** The API has one text search; true when the caller's query uses it */
+  searchTaken = false
+): Promise<{ match: BreedMatch; filter: BreedFilter }> {
   const key = normalizeBreed(requested);
+  // For a breed that can't be looked up, or isn't listed: perhaps a cross, whose
+  // listed breed is another ("Podenco x Galgo Español")
+  const asTyped: { filter: BreedFilter; how: string } = searchTaken
+    ? {
+        filter: { breed: requested.trim() },
+        how: "only dogs whose rescue uses exactly that wording are included. Leave out query to search more widely.",
+      }
+    : {
+        filter: { search: requested.trim() },
+        how: "this is a text search for it in dogs' breeds and names.",
+      };
   let suggestions: BreedSuggestion[];
   try {
     suggestions = key ? await suggestBreeds(key) : [];
@@ -76,10 +91,9 @@ export async function resolveBreed(
       match: {
         requested,
         similar: [],
-        note: `Breed lookup is unavailable right now, so this is a text search for "${requested}" in dogs' breeds and names. There may be more; try again later.`,
+        note: `"${requested}" can't be looked up right now, so ${asTyped.how} There may be more dogs; try again later.`,
       },
-      filter: { search: requested.trim() },
-      lookupFailed: true,
+      filter: asTyped.filter,
     };
   }
 
@@ -87,12 +101,12 @@ export async function resolveBreed(
   // Breeds with the typed text at the start of a word in their name
   const byName = suggestions.filter((s) => ` ${normalizeBreed(s.name)}`.includes(` ${key}`));
   const [only] = byName.length === 1 ? byName : [];
-  // The start of one breed's name is that breed ("Labrador"). Its end may not
-  // be: with no Bull Terriers listed, "Bull Terrier" is only part of
-  // Staffordshire Bull Terrier.
+  // The first words of one breed's name are that breed ("Labrador"). Any other
+  // part may not be: with no Bull Terriers or Pugs listed, "Bull Terrier" is
+  // only part of Staffordshire Bull Terrier, and "Pug" of Puggle.
   const chosen =
     suggestions.find((s) => names(s.name) || names(s.matched_synonym)) ??
-    (only && normalizeBreed(only.name).startsWith(key) ? only : undefined);
+    (only && normalizeBreed(only.name).startsWith(`${key} `) ? only : undefined);
   const similar = suggestions.filter((s) => s !== chosen).map((s) => s.name);
   const list = similar.join(", ");
   const more =
@@ -135,18 +149,16 @@ export async function resolveBreed(
     };
   }
 
-  // Perhaps a cross, whose listed breed is another ("Podenco x Galgo Español").
-  // The API's `breed` filter would find those too, but only in the same case.
   return {
     match: {
       requested,
       similar,
-      note: `"${requested}" is not a listed breed, so this is a text search for it in dogs' breeds and names. ${
+      note: `"${requested}" is not a listed breed, so ${asTyped.how} ${
         list
           ? `Did you mean: ${list}?`
           : "Use rescuedogs_list_breeds for the breeds available now."
       }`,
     },
-    filter: { search: requested.trim() },
+    filter: asTyped.filter,
   };
 }

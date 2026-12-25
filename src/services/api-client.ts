@@ -133,6 +133,7 @@ class ApiClient {
 
   async searchDogs(params: {
     search?: string;
+    breed?: string;
     primary_breed?: string;
     breed_group?: string;
     standardized_size?: string;
@@ -159,6 +160,7 @@ class ApiClient {
     queryParams.set("age_known", "true");
 
     if (params.search) queryParams.set("search", params.search);
+    if (params.breed) queryParams.set("breed", params.breed);
     if (params.primary_breed) queryParams.set("primary_breed", params.primary_breed);
     if (params.breed_group) queryParams.set("breed_group", params.breed_group);
     if (params.standardized_size)
@@ -229,6 +231,7 @@ class ApiClient {
 
   async getFilterCounts(params?: {
     search?: string;
+    breed?: string;
     primary_breed?: string;
     standardized_size?: string;
     age_category?: string;
@@ -244,6 +247,7 @@ class ApiClient {
     queryParams.set("age_known", "true");
 
     if (params?.search) queryParams.set("search", params.search);
+    if (params?.breed) queryParams.set("breed", params.breed);
     if (params?.primary_breed) queryParams.set("primary_breed", params.primary_breed);
     if (params?.standardized_size)
       queryParams.set("standardized_size", params.standardized_size);

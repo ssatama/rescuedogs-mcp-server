@@ -90,15 +90,21 @@ describe("rescuedogs_search_dogs handler", () => {
     expect(result.content[0]!.text).toContain("closest: Siberian Husky, Sussex Spaniel");
   });
 
-  it("blames the lookup, not the breed, when the lookup is down", async () => {
+  it.each([
+    ["is not listed", () => Promise.resolve([])],
+    ["can't be looked up", () => Promise.reject(new Error("Server error"))],
+  ])("combines a query with a breed that %s", async (_, suggest) => {
     vi.mocked(cacheService.getOrganizations).mockReturnValue([mockOrganization]);
-    vi.mocked(apiClient.suggestBreeds).mockRejectedValue(new Error("Server error"));
+    vi.mocked(apiClient.suggestBreeds).mockImplementation(suggest);
+    vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog]);
 
     const handler = getHandler("rescuedogs_search_dogs");
-    const result = await handler({ breed: "Golden Retriever", query: "Luna" });
+    const result = await handler({ breed: "Labrador Retriever Cross", query: "Bonnie" });
 
-    expect(result.isError).toBe(true);
-    expect(result.content[0]!.text).toContain("Breed lookup is unavailable");
+    expect(result.isError).toBeUndefined();
+    expect(apiClient.searchDogs).toHaveBeenCalledWith(
+      expect.objectContaining({ breed: "Labrador Retriever Cross", search: "Bonnie" })
+    );
   });
 
   it("asks for one breed when an ambiguous breed comes with a query", async () => {

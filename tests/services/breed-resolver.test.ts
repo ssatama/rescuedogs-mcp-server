@@ -129,6 +129,24 @@ describe("resolveBreed", () => {
     expect(match.note).toContain("not a listed breed by itself");
   });
 
+  it("does not take a breed for another that starts with the same letters", async () => {
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue([suggestion("Puggle")]);
+
+    const { match, filter } = await resolveBreed("Pug");
+
+    expect(filter).toEqual({ search: "Pug" });
+    expect(match.matched).toBeUndefined();
+  });
+
+  it("keeps to the rescue's wording when a query takes the text search", async () => {
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue([]);
+
+    const { match, filter } = await resolveBreed("Labrador Retriever Cross", true);
+
+    expect(filter).toEqual({ breed: "Labrador Retriever Cross" });
+    expect(match.note).toContain("exactly that wording");
+  });
+
   it("does not apply part of a synonym", async () => {
     vi.mocked(apiClient.suggestBreeds).mockResolvedValue([
       suggestion("Cane Corso", "italian corso dog"),
@@ -191,7 +209,7 @@ describe("resolveBreed", () => {
 
     expect(filter).toEqual({ search: "Labrador Retriever" });
     expect(match.matched).toBeUndefined();
-    expect(match.note).toContain("lookup is unavailable");
+    expect(match.note).toContain("can't be looked up right now");
     expect(apiClient.suggestBreeds).toHaveBeenCalledTimes(2);
   });
 
