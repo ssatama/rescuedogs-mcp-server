@@ -27,23 +27,29 @@ export class CacheService {
       stdTTL: CACHE_TTL.FILTER_COUNTS / 1000,
       checkperiod: 120,
       useClones: false,
-      maxKeys: CACHE_MAX_KEYS.LOOKUPS,
     });
     this.images = new NodeCache({
       stdTTL: CACHE_TTL.IMAGES / 1000,
       checkperiod: 120,
-      maxKeys: CACHE_MAX_KEYS.IMAGES,
     });
   }
 
-  /** node-cache throws when full. Not caching is fine; failing the call isn't. */
-  private store(cache: NodeCache, key: string, value: unknown, ttlMs?: number): void {
-    try {
-      if (ttlMs === undefined) cache.set(key, value);
-      else cache.set(key, value, ttlMs / 1000);
-    } catch {
-      // Full until older entries expire
+  /**
+   * Stores an entry, dropping the oldest when there are `max`. node-cache's own
+   * maxKeys throws instead, even when replacing an entry.
+   */
+  private storeBounded(
+    cache: NodeCache,
+    max: number,
+    key: string,
+    value: unknown,
+    ttlMs: number
+  ): void {
+    if (!cache.has(key)) {
+      const keys = cache.keys();
+      if (keys.length >= max) cache.del(keys[0]!);
     }
+    cache.set(key, value, ttlMs / 1000);
   }
 
   private cacheFor(key: CacheKey): NodeCache {
@@ -54,8 +60,13 @@ export class CacheService {
     return this.cacheFor(key).get<T>(key);
   }
 
-  set<T>(key: CacheKey, value: T, ttlMs?: number): void {
-    this.store(this.cacheFor(key), key, value, ttlMs);
+  set<T>(key: CacheKey, value: T, ttlMs: number = CACHE_TTL.STATISTICS): void {
+    const cache = this.cacheFor(key);
+    if (cache === this.lookups) {
+      this.storeBounded(cache, CACHE_MAX_KEYS.LOOKUPS, key, value, ttlMs);
+    } else {
+      cache.set(key, value, ttlMs / 1000);
+    }
   }
 
   has(key: CacheKey): boolean {
@@ -89,8 +100,8 @@ export class CacheService {
     return this.get<T>("statistics");
   }
 
-  setStatistics<T>(stats: T): void {
-    this.set("statistics", stats, CACHE_TTL.STATISTICS);
+  setStatistics<T>(stats: T, ttlMs: number = CACHE_TTL.STATISTICS): void {
+    this.set("statistics", stats, ttlMs);
   }
 
   getOrganizations<T>(): T | undefined {
@@ -122,7 +133,7 @@ export class CacheService {
   }
 
   setImage(url: string, base64Data: string): void {
-    this.store(this.images, url, base64Data);
+    this.storeBounded(this.images, CACHE_MAX_KEYS.IMAGES, url, base64Data, CACHE_TTL.IMAGES);
   }
 }
 

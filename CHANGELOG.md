@@ -25,7 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `rescuedogs_list_breeds` honours `limit`; `rescuedogs_get_statistics` leaves
   out organization descriptions and links.
 - `rescuedogs_list_breeds` totals cover every breed matching the filters, not
-  only the ones `limit` lets through.
+  only the ones `limit` lets through. In JSON text, `platform` has the totals
+  across all breeds.
 
 ### Removed
 
@@ -41,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `rescuedogs_get_filter_counts` takes breed group, energy, experience, home
   type and organization filters, and shows organizations and dog locations in
   its markdown.
+- `rescuedogs_list_breeds` lists the breeds with only 1 or 2 dogs, 42 of 98.
 - `adoptable_to_country` filter in `rescuedogs_list_organizations`.
 - `rescuedogs_get_statistics` counts dogs by the country they are in, with new
   listings and organizations in the structured result.

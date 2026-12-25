@@ -111,7 +111,8 @@ Get full details for a specific dog including AI-generated personality profile.
 
 ### rescuedogs_list_breeds
 
-Get available breeds with counts and statistics.
+Get available breeds with counts and statistics. Breeds with only 1 or 2 dogs are
+listed by name and count, and not with `breed_group`, as their group isn't known.
 
 ```
 "What breeds are available?"

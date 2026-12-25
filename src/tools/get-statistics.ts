@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { apiClient } from "../services/api-client.js";
 import { cacheService } from "../services/cache-service.js";
 import { formatStatisticsMarkdown } from "../services/formatters.js";
-import { EXTRA_GRACE_MS } from "../constants.js";
+import { CACHE_TTL, EXTRA_GRACE_MS } from "../constants.js";
 import { within } from "../utils/within.js";
 import { GetStatisticsInputSchema } from "../schemas/index.js";
 import { GetStatisticsOutputShape } from "../schemas/output.js";
@@ -42,7 +42,7 @@ export function registerGetStatisticsTool(server: McpServer): void {
           // An extra: the totals stand without it
           const dog_locations = await within(locations, EXTRA_GRACE_MS);
           stats = { ...totals, dog_locations };
-          if (dog_locations) cacheService.setStatistics(stats);
+          cacheService.setStatistics(stats, dog_locations ? undefined : CACHE_TTL.INCOMPLETE);
         }
 
         const structured = {

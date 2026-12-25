@@ -9,22 +9,24 @@ describe("CacheService", () => {
     cache = new CacheService();
   });
 
-  it("stops caching photos at the limit instead of failing", () => {
+  it("drops the oldest entry when a cache is full", () => {
     for (let i = 0; i < CACHE_MAX_KEYS.IMAGES; i++) cache.setImage(`url-${i}`, "data");
-
-    expect(() => cache.setImage("one-more", "data")).not.toThrow();
-    expect(cache.getImage("one-more")).toBeUndefined();
+    // Already there, so nothing has to go
+    cache.setImage("url-1", "newer");
     expect(cache.getImage("url-0")).toBe("data");
-    cache.set("statistics", 1);
-    expect(cache.get("statistics")).toBe(1);
+
+    cache.setImage("one-more", "data");
+    expect(cache.getImage("one-more")).toBe("data");
+    expect(cache.getImage("url-0")).toBeUndefined();
+    expect(cache.getImage("url-1")).toBe("newer");
   });
 
-  it("keeps caching shared data when searches have filled their part", () => {
+  it("does not let searches push out shared data", () => {
+    cache.setStatistics({ total_dogs: 1 });
     for (let i = 0; i <= CACHE_MAX_KEYS.LOOKUPS; i++) cache.setFilterCounts(`${i}`, i);
 
-    expect(cache.getFilterCounts(`${CACHE_MAX_KEYS.LOOKUPS}`)).toBeUndefined();
-    cache.setStatistics({ total_dogs: 1 });
     expect(cache.getStatistics()).toEqual({ total_dogs: 1 });
+    expect(cache.getFilterCounts(`${CACHE_MAX_KEYS.LOOKUPS}`)).toBe(CACHE_MAX_KEYS.LOOKUPS);
   });
 
   describe("basic operations", () => {

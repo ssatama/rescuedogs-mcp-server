@@ -11,7 +11,7 @@ export function registerListBreedsTool(server: McpServer): void {
     {
       title: "List available breeds",
       description:
-        "List the breeds that currently have rescue dogs available, with each breed's dog count, number of organizations, breed group and common personality traits. Narrow with breed_group, or with min_count to drop breeds with few dogs. Use it to find breed names and groups that exist before filtering rescuedogs_search_dogs by breed or breed_group.",
+        "List the breeds that currently have rescue dogs available, with each breed's dog count, number of organizations, breed group and common personality traits; breeds with only 1 or 2 dogs come as names and counts, and not with breed_group, as their group isn't known. Narrow with breed_group, or with min_count to drop breeds with few dogs. Use it to find breed names and groups that exist before filtering rescuedogs_search_dogs by breed or breed_group.",
       inputSchema: ListBreedsInputSchema,
       outputSchema: ListBreedsOutputShape,
       annotations: {
@@ -37,41 +37,30 @@ export function registerListBreedsTool(server: McpServer): void {
           cacheService.setBreedStats(stats);
         }
 
-        // Filter by breed group if specified
-        if (parsed.breed_group) {
-          stats = {
-            ...stats,
-            qualifying_breeds: stats.qualifying_breeds.filter(
-              (b) =>
-                b.breed_group?.toLowerCase() ===
-                parsed.breed_group?.toLowerCase()
-            ),
-          };
-        }
-
-        // Filter by min count
-        if (parsed.min_count && parsed.min_count > 1) {
-          stats = {
-            ...stats,
-            qualifying_breeds: stats.qualifying_breeds.filter(
-              (b) => b.count >= (parsed.min_count || 1)
-            ),
-          };
-        }
-
-        // Totals describe the breeds matching the filters above, of which limit
-        // may cut some from the list. stats.total_dogs and stats.unique_breeds
-        // stay platform-wide, so reporting them here would mislead.
-        const matching = stats.qualifying_breeds;
+        const { breed_group, min_count } = parsed;
+        const matching = stats.qualifying_breeds.filter(
+          (b) =>
+            (!breed_group || b.breed_group?.toLowerCase() === breed_group.toLowerCase()) &&
+            b.count >= min_count
+        );
+        // The API doesn't say which group a rare breed belongs to
+        const rare = breed_group
+          ? []
+          : (stats.other_breeds ?? []).filter((b) => b.count >= min_count);
         const shown = matching.slice(0, parsed.limit);
         const filters = [
           parsed.breed_group && `breed_group "${parsed.breed_group}"`,
           parsed.min_count && parsed.min_count > 1 && `min_count ${parsed.min_count}`,
         ].filter(Boolean);
         const filterLabel = filters.length > 0 ? filters.join(" and ") : undefined;
+        // Totals describe the breeds matching the filters, of which limit may cut
+        // some from the list. The API's own stay platform-wide.
+        const totals = {
+          total_dogs: [...matching, ...rare].reduce((sum, b) => sum + b.count, 0),
+          unique_breeds: matching.length + rare.length,
+        };
         const structured = {
-          total_dogs: matching.reduce((sum, b) => sum + b.count, 0),
-          unique_breeds: matching.length,
+          ...totals,
           breeds: shown.map((b) => ({
             primary_breed: b.primary_breed,
             breed_slug: b.breed_slug,
@@ -81,6 +70,7 @@ export function registerListBreedsTool(server: McpServer): void {
             organization_count: b.organization_count ?? undefined,
             personality_traits: b.personality_traits ?? undefined,
           })),
+          ...(rare.length > 0 && { rare_breeds: rare }),
         };
 
         return {
@@ -90,8 +80,23 @@ export function registerListBreedsTool(server: McpServer): void {
               type: "text" as const,
               text:
                 parsed.response_format === "json"
-                  ? JSON.stringify({ ...stats, qualifying_breeds: shown })
-                  : formatBreedStatsMarkdown(stats, parsed.limit, filterLabel),
+                  ? JSON.stringify({
+                      ...totals,
+                      qualifying_breeds: shown,
+                      ...(rare.length > 0 && { rare_breeds: rare }),
+                      platform: {
+                        total_dogs: stats.total_dogs,
+                        unique_breeds: stats.unique_breeds,
+                        purebred_count: stats.purebred_count,
+                        crossbreed_count: stats.crossbreed_count,
+                        breed_groups: stats.breed_groups,
+                      },
+                    })
+                  : formatBreedStatsMarkdown(
+                      { ...stats, qualifying_breeds: matching, other_breeds: rare },
+                      parsed.limit,
+                      filterLabel
+                    ),
             },
           ],
         };

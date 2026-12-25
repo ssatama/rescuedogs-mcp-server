@@ -12,6 +12,7 @@ export const CACHE_TTL = {
   ORGANIZATIONS: 10 * 60 * 1000, // 10 minutes
   FILTER_COUNTS: 5 * 60 * 1000, // 5 minutes
   IMAGES: 30 * 60 * 1000, // 30 minutes
+  INCOMPLETE: 60 * 1000, // 1 minute, for an answer that is missing an extra
 } as const;
 
 // The server is public, so nothing a caller chooses may grow memory without

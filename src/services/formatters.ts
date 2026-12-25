@@ -4,6 +4,7 @@ import type {
   Dog,
   DogProfilerData,
   Organization,
+  BreedCount,
   BreedStats,
   QualifyingBreed,
   Statistics,
@@ -327,18 +328,22 @@ export function formatBreedStatsMarkdown(
     ? stats.qualifying_breeds.slice(0, limit)
     : stats.qualifying_breeds;
 
+  // All shown, whatever the limit: they are only names and counts
+  const rare = stats.other_breeds ?? [];
+
   parts.push("# Available Breeds");
   parts.push("");
   if (filterLabel) {
-    const matched = stats.qualifying_breeds;
-    const countDogs = (list: typeof matched) =>
+    const matched = [...stats.qualifying_breeds, ...rare];
+    const listed = [...breeds, ...rare];
+    const countDogs = (list: BreedCount[]) =>
       list.reduce((sum, b) => sum + b.count, 0).toLocaleString();
     const noun = matched.length === 1 ? "breed" : "breeds";
     let summary: string;
     if (matched.length === 0) {
       summary = `No breeds match ${filterLabel}.`;
-    } else if (breeds.length < matched.length) {
-      summary = `Showing the first ${breeds.length} of ${matched.length} ${noun} matching ${filterLabel} (${countDogs(breeds)} of ${countDogs(matched)} dogs). Increase limit to see more.`;
+    } else if (listed.length < matched.length) {
+      summary = `Showing ${listed.length} of ${matched.length} ${noun} matching ${filterLabel} (${countDogs(listed)} of ${countDogs(matched)} dogs). Increase limit to see more.`;
     } else {
       summary = `Showing ${matched.length} ${noun} (${countDogs(matched)} dogs) matching ${filterLabel}.`;
     }
@@ -359,6 +364,13 @@ export function formatBreedStatsMarkdown(
     for (const group of stats.breed_groups) {
       parts.push(`- **${group.name}:** ${group.count} dogs`);
     }
+    parts.push("");
+  }
+
+  if (rare.length > 0) {
+    parts.push("## Rare Breeds (1 or 2 dogs each)");
+    parts.push("");
+    parts.push(rare.map((b) => `${b.primary_breed} (${b.count})`).join(", "));
     parts.push("");
   }
 

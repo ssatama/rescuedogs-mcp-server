@@ -104,7 +104,15 @@ export interface BreedStats {
   purebred_count: number;
   crossbreed_count: number;
   breed_groups: BreedGroupCount[];
+  /** Breeds with at least 3 dogs, most dogs first. */
   qualifying_breeds: QualifyingBreed[];
+  /** The rarer breeds, by name and count alone. */
+  other_breeds?: BreedCount[];
+}
+
+export interface BreedCount {
+  primary_breed: string;
+  count: number;
 }
 
 interface BreedGroupCount {

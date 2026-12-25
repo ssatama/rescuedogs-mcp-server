@@ -206,8 +206,8 @@ export const GetStatisticsOutputShape = {
 };
 
 export const ListBreedsOutputShape = {
-  total_dogs: z.number().int().describe("Dogs in all breeds matching the filters"),
-  unique_breeds: z.number().int().describe("Breeds matching the filters; limit may cut the list"),
+  total_dogs: z.number().int().describe("Dogs in the breeds matching the filters; dogs of unknown breed are not counted"),
+  unique_breeds: z.number().int().describe("Breeds matching the filters, rare ones included; limit may cut the breeds list"),
   breeds: z.array(
     z.object({
       primary_breed: z.string(),
@@ -219,6 +219,10 @@ export const ListBreedsOutputShape = {
       personality_traits: z.array(z.string()).optional(),
     })
   ),
+  rare_breeds: z
+    .array(z.object({ primary_breed: z.string(), count: z.number().int() }))
+    .optional()
+    .describe("Breeds with 1 or 2 dogs. Absent with breed_group, as their group isn't known"),
 };
 
 const LifestyleCountSchema = z.object({

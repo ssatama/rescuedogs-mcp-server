@@ -102,6 +102,10 @@ describe("live API contract", () => {
       const stats = await apiClient.getBreedStats();
       expect(Array.isArray(stats.qualifying_breeds)).toBe(true);
       expect(typeof stats.total_dogs).toBe("number");
+      // Together, split at 3 dogs, the two lists are (nearly) every breed
+      const listed = stats.qualifying_breeds.length + stats.other_breeds!.length;
+      expect(listed / stats.unique_breeds).toBeGreaterThan(0.9);
+      expect(Math.max(...stats.other_breeds!.map((b) => b.count))).toBeLessThan(3);
     },
     TIMEOUT
   );

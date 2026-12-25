@@ -17,6 +17,7 @@ vi.mock("../../src/services/cache-service.js", () => ({
   },
 }));
 
+import { CACHE_TTL } from "../../src/constants.js";
 import { apiClient } from "../../src/services/api-client.js";
 import { cacheService } from "../../src/services/cache-service.js";
 import { registerGetStatisticsTool } from "../../src/tools/get-statistics.js";
@@ -54,14 +55,14 @@ describe("rescuedogs_get_statistics handler", () => {
     expect(cacheService.setStatistics).toHaveBeenCalledWith({
       ...mockStatistics,
       dog_locations: [{ code: "UK", count: 568 }],
-    });
+    }, undefined);
     expect(result.structuredContent).toMatchObject({
       dog_locations: [{ country: "UK", count: 568 }],
     });
     expect(result.content[0]!.text).toContain("- **UK:** 568 dogs\n- Not recorded: 1932 dogs");
   });
 
-  it("still answers, uncached, when the locations fail", async () => {
+  it("still answers when the locations fail, and tries them again soon", async () => {
     vi.mocked(cacheService.getStatistics).mockReturnValue(undefined);
     vi.mocked(apiClient.getStatistics).mockResolvedValue(mockStatistics);
     vi.mocked(apiClient.getLocationCounts).mockRejectedValue(new Error("down"));
@@ -70,7 +71,7 @@ describe("rescuedogs_get_statistics handler", () => {
 
     expect(result.isError).toBeUndefined();
     expect(result.structuredContent).not.toHaveProperty("dog_locations");
-    expect(cacheService.setStatistics).not.toHaveBeenCalled();
+    expect(cacheService.setStatistics).toHaveBeenCalledWith(expect.anything(), CACHE_TTL.INCOMPLETE);
   });
 
   it("returns JSON format when requested", async () => {
