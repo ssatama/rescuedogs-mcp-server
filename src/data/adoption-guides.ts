@@ -35,7 +35,7 @@ When you adopt, the dog changes owner and travels without you. That makes the jo
 
 ## Entering the EU from outside it
 
-Dogs from Great Britain, Bosnia, North Macedonia, Turkey and other countries outside the EU fall under [stricter entry rules](https://food.ec.europa.eu/animals/live-animal-movements/dogs-cats-and-ferrets/entry-union_en):
+Norway, Switzerland and Northern Ireland follow the rules above. Dogs from Great Britain, Bosnia, North Macedonia, Turkey and most other countries outside the EU fall under [stricter entry rules](https://food.ec.europa.eu/animals/live-animal-movements/dogs-cats-and-ferrets/entry-union_en):
 - the country must be authorised for dog imports, and the establishment of origin registered or approved
 - a microchip, then a rabies vaccination at least 21 days before travel
 - an animal health certificate from the country of origin. An EU pet passport does not replace it
@@ -115,7 +115,7 @@ A puppy from abroad can't arrive before about 15 weeks of age.
 };
 
 const EU_RULES =
-  "Every dog needs a microchip, then a rabies vaccination at least 21 days before travel. From another EU country it also needs a passport and a TRACES health certificate. From outside the EU, which includes Great Britain but not Northern Ireland, an animal health certificate takes the place of those two, the dog enters through a border control post, and from some countries it needs a rabies blood test as well. The transport topic has both sets of rules.";
+  "Every dog needs a microchip, then a rabies vaccination at least 21 days before travel. From another EU country it also needs a passport and a TRACES health certificate. From outside the EU, which includes Great Britain but not Northern Ireland, Norway or Switzerland, an animal health certificate takes the place of those two, the dog enters through a border control post, and from some countries it needs a rabies blood test as well. The transport topic has both sets of rules.";
 
 export const COUNTRY_SPECIFIC_GUIDES: Record<string, string> = {
   GB: `
