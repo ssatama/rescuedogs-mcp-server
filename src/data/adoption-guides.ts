@@ -166,7 +166,7 @@ Switzerland is outside the EU. A dog brought in by someone else for you is a [co
 - From the EU, the [same animal health rules](https://www.blv.admin.ch/en/import-animals-and-animal-products-eu) apply as between EU countries: microchip, rabies vaccination at least 21 days before travel, passport and a TRACES health certificate
 - Everyone involved in the import, private people included, must be [registered in TRACES](https://www.blv.admin.ch/de/traces-de) beforehand, in Switzerland through the canton. Ask the rescue who does this
 - From outside the EU, ask the Federal Food Safety and Veterinary Office (BLV) for the rules before you commit to a dog
-- The dog must be declared at customs. If the adoption fee, vet costs and transport together come to more than CHF 150, 8.1% VAT is due
+- The dog must be declared at customs. Expect 8.1% import VAT on the adoption fee, vet costs and transport together, and possibly other charges. Don't count on the CHF 150 allowance for travellers. Ask the rescue who declares and pays, and confirm with customs (BAZG)
 - Before the dog arrives, register as a dog owner with your commune. You may not import a dog until you have
 - Then have a Swiss vet [register the dog in AMICUS](https://www.blv.admin.ch/blv/de/home/tiere/transport-und-handel/tierverkehrskontrolle/registrierung.html) within ten days of arrival
 - Dogs with cropped ears or docked tails may not be imported`,
