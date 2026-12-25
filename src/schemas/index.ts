@@ -36,7 +36,7 @@ const BreedGroupEnum = caseInsensitiveEnum(BREED_GROUPS);
 const CountryCode = z
   .string()
   .regex(/^([A-Za-z]{2})?$/, "Use a two-letter ISO country code, such as GB or DE");
-const BreedName = z.string().max(100);
+const BreedName = z.string().trim().max(100);
 const SortEnum = z.enum([
   "recommended",
   "newest",

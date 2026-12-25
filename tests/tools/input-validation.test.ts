@@ -91,6 +91,15 @@ describe("input validation through the SDK", () => {
     );
   });
 
+  it("treats a blank breed as not set", async () => {
+    const result = await client.callTool({
+      name: "rescuedogs_search_dogs",
+      arguments: { breed: "  " },
+    });
+    expect(result.isError).toBeUndefined();
+    expect(result.structuredContent).not.toHaveProperty("breed_match");
+  });
+
   it("accepts enum values in any letter case", async () => {
     await call("rescuedogs_search_dogs", {
       size: "small",

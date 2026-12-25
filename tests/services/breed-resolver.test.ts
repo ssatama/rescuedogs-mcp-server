@@ -91,6 +91,31 @@ describe("resolveBreed", () => {
     expect(match.note).toContain("is not a listed breed");
   });
 
+  it("prefers a breed named so over one with such a synonym", async () => {
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue([
+      suggestion("Cocker Spaniel"),
+      suggestion("Cockapoo", "cockerpoo"),
+    ]);
+
+    const { match, filter } = await resolveBreed("Cocker");
+
+    expect(filter).toEqual({ primary_breed: "Cocker Spaniel" });
+    expect(match.similar).toEqual(["Cockapoo"]);
+  });
+
+  it("searches the breeds named so even when a synonym fits another", async () => {
+    vi.mocked(apiClient.suggestBreeds).mockResolvedValue([
+      suggestion("German Shepherd Dog"),
+      suggestion("Belgian Shepherd Dog"),
+      suggestion("Anatolian Shepherd", "anatolian shepherd dog"),
+    ]);
+
+    const { match, filter } = await resolveBreed("shepherd dog");
+
+    expect(filter).toEqual({ search: "shepherd dog" });
+    expect(match.note).toContain("(German Shepherd Dog, Belgian Shepherd Dog)");
+  });
+
   // The API's closest guess can be another breed altogether
   it.each([
     ["Australian Shepherd", ["Anatolian Shepherd"]],
@@ -108,13 +133,14 @@ describe("resolveBreed", () => {
     expect(match.note).toContain(`Did you mean: ${guesses.join(", ")}?`);
   });
 
-  it("uses the typed name, uncached, when suggestions are unavailable", async () => {
+  it("uses the rescue's wording, uncached, when suggestions are unavailable", async () => {
     vi.mocked(apiClient.suggestBreeds).mockRejectedValue(new Error("Server error"));
 
     const { match, filter } = await resolveBreed("Labrador Retriever");
     await resolveBreed("Labrador Retriever");
 
-    expect(filter).toEqual({ primary_breed: "Labrador Retriever" });
+    expect(filter).toEqual({ breed: "Labrador Retriever" });
+    expect(match.matched).toBeUndefined();
     expect(match.note).toContain("lookup is unavailable");
     expect(apiClient.suggestBreeds).toHaveBeenCalledTimes(2);
   });
