@@ -64,6 +64,8 @@ describe("rescuedogs_get_adoption_guide handler", () => {
 
     expect(transport.content[0]!.text).toContain("commercial import, not pet travel");
     expect(uk.content[0]!.text).toContain("IPAFFS");
+    expect(uk.content[0]!.text).toContain("whichever country the dog comes from");
+    expect(transport.content[0]!.text).toContain("border control post");
     expect(uk.content[0]!.text).toContain("Brucella canis");
   });
 

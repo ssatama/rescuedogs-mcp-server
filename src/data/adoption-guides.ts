@@ -21,7 +21,7 @@ Before you commit to a dog from abroad, ask for its Mediterranean disease test r
 
 ## An adoption is a commercial import, not pet travel
 
-When you adopt, the dog changes owner and travels without you. That makes the journey a commercial movement, with stricter rules than taking your own dog on holiday. A pet passport or an Animal Health Certificate alone is not enough. The rescue carries the duty to comply, not you, but ask how it does.
+When you adopt, the dog changes owner and travels without you. That makes the journey a commercial movement, with stricter rules than taking your own dog on holiday. The papers for travelling with your own pet are not enough. The rescue carries the duty to comply, not you, but ask how it does.
 
 ## Moving to another EU country
 
@@ -29,10 +29,19 @@ When you adopt, the dog changes owner and travels without you. That makes the jo
 - a microchip, fitted before the rabies vaccination
 - rabies vaccination from 12 weeks of age, at least 21 days before travel
 - the dog's passport and an individual health certificate from an official veterinarian
-- a registered establishment of origin, and notice to the destination through TRACES
+- a registered establishment of origin, which must be approved if it is a shelter or assembly centre
+- notice to the destination through TRACES
 - tapeworm treatment before arriving in Ireland, Finland, Malta, Northern Ireland or Norway
 
-Dogs from a country not on the EU's list, such as Turkey, also need a rabies antibody blood test and a wait of about three months.
+## Entering the EU from outside it
+
+Dogs from countries such as Bosnia, North Macedonia or Turkey fall under [stricter entry rules](https://food.ec.europa.eu/animals/live-animal-movements/dogs-cats-and-ferrets/entry-union_en):
+- the country must be authorised for dog imports, and the establishment of origin registered or approved
+- a microchip, then a rabies vaccination at least 21 days before travel
+- an animal health certificate from the country of origin. An EU pet passport does not replace it
+- checks at a border control post on arrival, announced at least one working day ahead
+- tapeworm treatment, for the same destinations as above
+- from countries not on the EU's [list of those exempt](https://food.ec.europa.eu/animals/live-animal-movements/dogs-cats-and-ferrets/listing-territories-and-non-eu-countries_en), such as Turkey, a rabies antibody blood test at least 30 days after vaccination, then a three-month wait
 
 For Great Britain and Switzerland, which have their own rules, ask for this topic with country GB or CH.
 
@@ -105,6 +114,9 @@ A puppy from abroad can't arrive before about 15 weeks of age.
 *Full guide: ${FULL_GUIDE}*`,
 };
 
+const EU_RULES =
+  "From another EU country the dog needs a microchip, a rabies vaccination at least 21 days before travel, a passport and a TRACES health certificate. From outside the EU, such as Bosnia or Turkey, it needs an animal health certificate instead and enters through a border control post, and from some countries a rabies blood test too. The transport topic has both sets of rules.";
+
 export const COUNTRY_SPECIFIC_GUIDES: Record<string, string> = {
   GB: `
 
@@ -112,38 +124,38 @@ export const COUNTRY_SPECIFIC_GUIDES: Record<string, string> = {
 
 Adopting from abroad falls under the [commercial import rules](https://www.gov.uk/guidance/import-live-animals-and-germinal-products-to-great-britain-under-balai-rules), rescue animals included. The pet travel scheme does not apply.
 
-- The rescue needs a health certificate for the dog, registered or approved premises of origin, and must notify APHA through IPAFFS before arrival
+- The rescue needs a health certificate for the dog, registered premises of origin, and must notify APHA through IPAFFS before arrival
 - Microchip, then rabies vaccination from 12 weeks of age, then 21 days before travel
-- Tapeworm treatment by a vet 24-120 hours before arrival (not from Finland, Ireland, Northern Ireland, Malta or Norway)
+- Tapeworm treatment 24-120 hours before arrival, whichever country the dog comes from. The exemptions for pet travel do not apply
 - From Romania, Ukraine, Belarus or Poland the importer must have Approved Importer status
 - From Romania the dog must test negative for [Brucella canis](https://www.gov.uk/guidance/brucella-canis-testing-dogs-before-import) before import
-- From a country not on Britain's list, a rabies blood test and a three-month wait
+- Dogs may only come from [approved countries](https://www.gov.uk/government/publications/dogs-cats-or-ferrets-live-or-germinal-products-import-information-notes/commercial-import-of-dogs-cats-and-ferrets-import-information-note-iin-bllv5b). Some of those outside the EU also require a rabies blood test and a three-month wait. From any other country a dog can't be imported commercially at all
 - Not yet in force as of December 2026: a [2025 Act](https://www.legislation.gov.uk/ukpga/2025/30) that will ban bringing in dogs under six months old
 
-Many UK rescues also list dogs that are already in the country, which need none of this. Northern Ireland follows the EU rules.`,
+Many UK rescues also list dogs that are already in the country, which need none of this, and neither do dogs coming from Northern Ireland. Bringing a dog into Northern Ireland follows the EU rules.`,
   IE: `
 
 ## Ireland-Specific Information
 
-EU [commercial movement rules](https://www.gov.ie/en/publication/ffadc-commercial-dog-cat-or-ferret-movements) apply: microchip, rabies vaccination at least 21 days before travel, passport and a TRACES health certificate.
+EU [commercial movement rules](https://www.gov.ie/en/publication/ffadc-commercial-dog-cat-or-ferret-movements) apply. ${EU_RULES}
 
 - Tapeworm treatment by a vet 24-120 hours before arrival, recorded in the passport and certificate (not from Finland, Norway, Malta or Northern Ireland)`,
   DE: `
 
 ## Germany-Specific Information
 
-EU commercial movement rules apply: microchip, rabies vaccination at least 21 days before travel, passport and a TRACES health certificate.
+EU commercial movement rules apply. ${EU_RULES}
 
 - An organization that brings dogs into Germany to rehome them for a fee needs a permit under [§ 11 Tierschutzgesetz](https://www.gesetze-im-internet.de/tierschg/__11.html). Ask to see it
-- [Importing is banned](https://zoll.de/EN/Private-individuals/Travel/Entering-Germany/Restrictions/Dangerous-dogs/dangerous-dogs.html) for Pit Bull Terriers, American Staffordshire Terriers, Staffordshire Bull Terriers, Bull Terriers and their crosses. States restrict further breeds
+- [Importing is banned](https://zoll.de/EN/Private-individuals/Travel/Entering-Germany/Restrictions/Dangerous-dogs/dangerous-dogs.html) for Pit Bull Terriers, American Staffordshire Terriers, Staffordshire Bull Terriers, Bull Terriers and their crosses. Other breeds may not be imported either if the state where the dog will live presumes them dangerous, so check your state's list
 - Most municipalities charge a dog tax (Hundesteuer)`,
   FR: `
 
 ## France-Specific Information
 
-EU commercial movement rules apply: microchip, rabies vaccination at least 21 days before travel, passport and a TRACES health certificate.
+EU commercial movement rules apply. ${EU_RULES}
 
-- [Category 1 dogs may not enter France](https://www.service-public.gouv.fr/particuliers/vosdroits/F35788): dogs without pedigree papers that resemble American Staffordshire Terriers, Mastiffs or Tosas. That can include rescue crosses, so ask before applying
+- [Category 1 dogs may not enter France](https://www.service-public.gouv.fr/particuliers/vosdroits/F35788), not even in transit: dogs without pedigree papers that resemble American Staffordshire Terriers, Mastiffs or Tosas. That can include rescue crosses, so ask before applying
 - Category 2 dogs, such as Rottweilers, may enter under conditions on the owner`,
   CH: `
 
@@ -152,6 +164,7 @@ EU commercial movement rules apply: microchip, rabies vaccination at least 21 da
 Switzerland is outside the EU. A dog brought in by someone else for you is a [commercial import](https://www.bazg.admin.ch/de/mit-hund-und-katze-in-die-schweiz), not pet travel.
 
 - Contact the Federal Food Safety and Veterinary Office early about the requirements
-- Register as a dog owner with your commune, then have a Swiss vet [register the dog in AMICUS](https://www.blv.admin.ch/blv/de/home/tiere/transport-und-handel/tierverkehrskontrolle/registrierung.html) within ten days of arrival
+- Before the dog arrives, register as a dog owner with your commune. You may not import a dog until you have
+- Then have a Swiss vet [register the dog in AMICUS](https://www.blv.admin.ch/blv/de/home/tiere/transport-und-handel/tierverkehrskontrolle/registrierung.html) within ten days of arrival
 - Dogs with cropped ears or docked tails may not be imported`,
 };
