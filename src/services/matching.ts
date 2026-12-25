@@ -1,5 +1,5 @@
 import { apiClient } from "./api-client.js";
-import { homeNotes, householdNotes } from "./match-notes.js";
+import { homeNotes, householdNotes, householdUnknown } from "./match-notes.js";
 import { assessedProfile } from "./profile.js";
 import {
   ENERGY_PREFERENCE,
@@ -33,9 +33,11 @@ interface Matches {
   incomplete: boolean;
 }
 
-// More than are shown, so that the best of them can go first. It covers every
-// dog the API lists for an apartment (46 in December 2026).
+// Enough when the API's filters alone decide the order
 const PAGE = 50;
+// The API's maximum, for when the order depends on answers it can't filter on.
+// The largest such list is the 872 dogs good with dogs (December 2026).
+const ALL = 1000;
 
 /** Takes from each list in turn, so no one list crowds out the rest. */
 function interleave<T>(lists: T[][]): T[] {
@@ -57,7 +59,6 @@ export async function findMatches(
   // The energy filter leaves out dogs whose level isn't known, over a third of
   // them. The search without one picks those up.
   const suitable = ENERGY_PREFERENCE[activity_level]!;
-  const energies = [...suitable, undefined];
   const levels = EXPERIENCE_ACCEPTED[experience]!;
   // Only an apartment narrows the choice. house_required is left out there.
   const homes = living_situation === "apartment" ? ["apartment_ok", "house_preferred"] : [undefined];
@@ -65,9 +66,14 @@ export async function findMatches(
   const matches: MatchedDog[] = [];
   const seen = new Set<number>();
   let failure: PromiseRejectedResult | undefined;
+  const household = required.good_with_kids || required.good_with_dogs || required.good_with_cats;
 
   for (const home_type of homes) {
     const candidates: Candidate[] = [];
+    // The API can't tell a plain yes from a qualified one, or a known apartment
+    // dog from a guessed one, so rank all of those rather than its first few
+    const rankAll = household || home_type === "apartment_ok";
+    const energies = rankAll ? [undefined] : [...suitable, undefined];
     // Together, as one after another could outlast the client's patience
     const results = await Promise.all(
       energies.map((energy) =>
@@ -78,7 +84,7 @@ export async function findMatches(
               ...energyFilter(energy),
               home_type,
               experience_level,
-              limit: PAGE,
+              limit: rankAll ? ALL : PAGE,
             })
           )
         )
@@ -99,15 +105,16 @@ export async function findMatches(
       return differs === -1 ? 0 : a.rank[differs]! - b.rank[differs]!;
     });
     matches.push(...candidates.map(({ dog, notes }) => ({ dog, notes })));
-    // An API that is failing after its retries gets no second round
-    if (failure || matches.length >= limit) break;
+    // No second round for an API that is down, or once there is something to show
+    const down = results.flat().every((page) => page.status === "rejected");
+    if (down || matches.length >= (failure ? 1 : limit)) break;
   }
 
   if (failure && matches.length === 0) throw failure.reason;
   return { matches: matches.slice(0, limit), incomplete: failure !== undefined };
 }
 
-/** How well a dog fits, or undefined if its energy is known not to. */
+/** How well a dog fits, or undefined if it is known not to or may be unsafe. */
 function assess(
   dog: Dog,
   suitable: readonly string[],
@@ -121,6 +128,8 @@ function assess(
   const energyRank = level ? suitable.indexOf(level) : 0;
   if (energyRank === -1) return undefined;
 
+  // The API's filters let a few unknowns through
+  if (householdUnknown(dog, required)) return undefined;
   const household = householdNotes(dog, required);
   // Whichever home type was searched, the adopter's question is an apartment
   const homeUnknown = homeNotes(dog, { home_type: home_type && "apartment_ok" });

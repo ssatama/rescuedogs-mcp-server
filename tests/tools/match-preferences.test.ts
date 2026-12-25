@@ -67,7 +67,6 @@ describe("rescuedogs_match_preferences handler", () => {
 
     expect(searches()[0]).toMatchObject({
       home_type: "apartment_ok",
-      energy_level: "medium",
       experience_level: "first_time_ok",
     });
     for (const params of searches()) expect(params.home_type).toBe("apartment_ok");
@@ -85,8 +84,6 @@ describe("rescuedogs_match_preferences handler", () => {
     const result = await handler(baseInput);
 
     expect(searches().map((p) => [p.home_type, p.energy_level])).toEqual([
-      ["apartment_ok", "medium"],
-      ["apartment_ok", "low"],
       ["apartment_ok", undefined],
       ["house_preferred", "medium"],
       ["house_preferred", "low"],
@@ -109,7 +106,7 @@ describe("rescuedogs_match_preferences handler", () => {
       },
     };
     vi.mocked(apiClient.searchDogs).mockImplementation(async (params) =>
-      params.home_type !== "apartment_ok" ? [] : params.energy_level === "medium" ? [guessed] : [sure2]
+      params.home_type === "apartment_ok" ? [guessed, sure2] : []
     );
 
     const handler = getHandler("rescuedogs_match_preferences");
@@ -155,16 +152,17 @@ describe("rescuedogs_match_preferences handler", () => {
       ...dog,
       dog_profiler_data: { ...dog.dog_profiler_data, good_with_children, confidence_scores: {} },
     });
-    vi.mocked(apiClient.searchDogs).mockImplementation(async (params) =>
-      params.energy_level === "medium"
-        ? [withChildren(mockDog, "older_children"), withChildren(mockDog2, "yes")]
-        : []
-    );
+    vi.mocked(apiClient.searchDogs).mockImplementation(async () => [
+      withChildren(mockDog, "older_children"),
+      withChildren(mockDog2, "yes"),
+    ]);
 
     const handler = getHandler("rescuedogs_match_preferences");
     const input = { ...baseInput, living_situation: "rural", has_children: true };
     const dogs = structuredDogs(await handler(input));
 
+    // All of them, as the API can't put the plain yes first
+    expect(searches()).toEqual([expect.objectContaining({ limit: 1000 })]);
     expect(dogs.map((d) => d.slug)).toEqual([mockDog2.slug, mockDog.slug]);
     expect(dogs[0]).not.toHaveProperty("match_notes");
     expect(dogs[1]!.match_notes).toEqual([expect.stringMatching(/^children: older children/)]);
@@ -208,15 +206,39 @@ describe("rescuedogs_match_preferences handler", () => {
     older.dog_profiler_data!.good_with_children = "older_children";
     const unknown = withEnergy(mockDog2, "medium", 0.2);
     unknown.dog_profiler_data!.good_with_children = "yes";
-    vi.mocked(apiClient.searchDogs).mockImplementation(async (params) =>
-      params.energy_level ? [older] : [unknown]
-    );
+    vi.mocked(apiClient.searchDogs).mockImplementation(async () => [unknown, older]);
 
     const handler = getHandler("rescuedogs_match_preferences");
     const input = { ...baseInput, living_situation: "rural", has_children: true };
     const dogs = structuredDogs(await handler(input));
 
     expect(dogs.map((d) => d.slug)).toEqual([mockDog.slug, mockDog2.slug]);
+  });
+
+  // Regression: good_with_dogs returned a dog that "cannot live with other pets"
+  it("leaves out dogs not known to suit the household", async () => {
+    const unknown = withEnergy(mockDog, "medium");
+    unknown.dog_profiler_data!.good_with_dogs = "unknown";
+    vi.mocked(apiClient.searchDogs).mockResolvedValue([unknown]);
+
+    const handler = getHandler("rescuedogs_match_preferences");
+    const result = await handler({ ...baseInput, has_other_dogs: true });
+
+    expect(structuredDogs(result)).toEqual([]);
+  });
+
+  it("tries the next home type when part of a round fails and the rest is empty", async () => {
+    vi.mocked(apiClient.searchDogs).mockImplementation(async (params) => {
+      if (params.home_type === "house_preferred") return [mockDog];
+      if (params.experience_level === "first_time_ok") throw new Error("Request timeout");
+      return [];
+    });
+
+    const handler = getHandler("rescuedogs_match_preferences");
+    const result = await handler({ ...baseInput, experience: "some" });
+
+    expect(structuredDogs(result)).toHaveLength(1);
+    expect(result.structuredContent!.incomplete).toBe(true);
   });
 
   it("does not start a second round while the API is failing", async () => {
@@ -262,7 +284,7 @@ describe("rescuedogs_match_preferences handler", () => {
     vi.mocked(apiClient.searchDogs).mockResolvedValue([mockDog]);
 
     const handler = getHandler("rescuedogs_match_preferences");
-    await handler({ ...baseInput, activity_level: "active" });
+    await handler({ ...baseInput, living_situation: "rural", activity_level: "active" });
 
     expect(searches()[0]!.energy).toBe("high");
     expect(searches()[0]!.energy_level).toBeUndefined();

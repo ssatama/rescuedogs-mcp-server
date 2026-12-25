@@ -15,14 +15,23 @@ const HOUSEHOLD = [
   ["good_with_cats", "good_with_cats", "cats"],
 ] as const;
 
+/** The answers to the household filters that aren't a plain yes. */
+function qualified(dog: Dog, filters: Filters): Array<{ who: string; label: string | null }> {
+  const profile = assessedProfile(dog.dog_profiler_data);
+  return HOUSEHOLD.filter(([filter, field]) => filters[filter] && profile?.[field] !== "yes").map(
+    ([, field, who]) => ({ who, label: compatibilityLabel(profile?.[field]) })
+  );
+}
+
 /** The API's compatibility filters also pass a qualified yes, such as "older_children". */
 export function householdNotes(dog: Dog, filters: Filters): string[] {
-  const profile = assessedProfile(dog.dog_profiler_data);
-  return HOUSEHOLD.flatMap(([filter, field, who]) => {
-    const answer = profile?.[field];
-    if (!filters[filter] || answer === "yes") return [];
-    return [`${who}: ${compatibilityLabel(answer)?.toLowerCase() ?? "not known"}`];
-  });
+  return qualified(dog, filters).map(
+    ({ who, label }) => `${who}: ${label?.toLowerCase() ?? "not known"}`
+  );
+}
+
+export function householdUnknown(dog: Dog, filters: Filters): boolean {
+  return qualified(dog, filters).some(({ label }) => label === null);
 }
 
 /** The API's home type filter also passes dogs whose home type is only a guess. */
