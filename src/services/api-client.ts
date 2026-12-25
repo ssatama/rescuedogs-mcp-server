@@ -20,6 +20,8 @@ import type {
 
 const REQUEST_TIMEOUT = 10000; // 10 seconds
 const RETRY_DELAY_MS = 1000;
+// A search waits for this lookup but works without it, so it gets one short try
+const SUGGEST_TIMEOUT = 3000;
 
 /** The API's error detail as text; a 422 lists one issue per bad parameter. */
 function detailText(detail: ApiError["detail"] | undefined): string | undefined {
@@ -55,12 +57,12 @@ class ApiClient {
     return code === "ECONNABORTED" || code === "ENOTFOUND" || code === "ECONNREFUSED";
   }
 
-  private async request<T>(config: AxiosRequestConfig): Promise<T> {
+  private async request<T>(config: AxiosRequestConfig, retry = true): Promise<T> {
     try {
       const response = await this.client.request<T>(config);
       return response.data;
     } catch (error) {
-      if (this.isRetryableError(error)) {
+      if (retry && this.isRetryableError(error)) {
         await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
         try {
           const response = await this.client.request<T>(config);
@@ -208,10 +210,14 @@ class ApiClient {
       q: query,
       limit: MAX_BREED_SUGGESTIONS.toString(),
     });
-    const { breeds } = await this.request<{ breeds: BreedSuggestion[] }>({
-      method: "GET",
-      url: `/api/search/suggest?${queryParams.toString()}`,
-    });
+    const { breeds } = await this.request<{ breeds: BreedSuggestion[] }>(
+      {
+        method: "GET",
+        url: `/api/search/suggest?${queryParams.toString()}`,
+        timeout: SUGGEST_TIMEOUT,
+      },
+      false
+    );
     return breeds;
   }
 

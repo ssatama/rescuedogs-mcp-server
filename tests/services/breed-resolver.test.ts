@@ -22,14 +22,15 @@ describe("resolveBreed", () => {
   });
 
   // Regression: "Labrador" matched no dog and "Labrador Retriever" 7 of 39
-  it("reads part of a breed's name as that breed", async () => {
+  it("searches for part of a breed's name, naming the breed", async () => {
     vi.mocked(apiClient.suggestBreeds).mockResolvedValue([suggestion("Labrador Retriever")]);
 
     const { match, filter } = await resolveBreed("Labrador");
 
-    expect(filter).toEqual({ primary_breed: "Labrador Retriever" });
-    expect(match).toMatchObject({ requested: "Labrador", matched: "Labrador Retriever", similar: [] });
-    expect(match.note).toContain("**Labrador Retriever**");
+    expect(filter).toEqual({ search: "Labrador" });
+    expect(match).toMatchObject({ requested: "Labrador", similar: ["Labrador Retriever"] });
+    expect(match.matched).toBeUndefined();
+    expect(match.note).toContain("part of: Labrador Retriever.");
   });
 
   it("prefers the exact breed and names the ones left out", async () => {
@@ -91,7 +92,7 @@ describe("resolveBreed", () => {
     expect(match.note).toContain("is not a listed breed");
   });
 
-  it("prefers a breed named so over one with such a synonym", async () => {
+  it("searches the breed named so, not one with such a synonym", async () => {
     vi.mocked(apiClient.suggestBreeds).mockResolvedValue([
       suggestion("Cocker Spaniel"),
       suggestion("Cockapoo", "cockerpoo"),
@@ -99,8 +100,8 @@ describe("resolveBreed", () => {
 
     const { match, filter } = await resolveBreed("Cocker");
 
-    expect(filter).toEqual({ primary_breed: "Cocker Spaniel" });
-    expect(match.similar).toEqual(["Cockapoo"]);
+    expect(filter).toEqual({ search: "Cocker" });
+    expect(match.note).toContain("part of: Cocker Spaniel.");
   });
 
   it("searches the breeds named so even when a synonym fits another", async () => {

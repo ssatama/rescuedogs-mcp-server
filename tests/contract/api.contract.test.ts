@@ -126,15 +126,20 @@ describe("live API contract", () => {
   );
 
   it(
-    "breed suggestions read partial names and synonyms",
+    "synonyms and partial names find the breed's dogs",
     async () => {
+      expect((await resolveBreed("GSD")).match.matched).toBe("German Shepherd Dog");
       for (const [typed, breed] of [
         ["Labrador", "Labrador Retriever"],
-        ["GSD", "German Shepherd Dog"],
         ["Mixed", "Mixed Breed"],
       ] as const) {
-        const { match } = await resolveBreed(typed);
-        expect(match.matched).toBe(breed);
+        const { match, filter } = await resolveBreed(typed);
+        expect(match.similar).toContain(breed);
+        const [found, listed] = await Promise.all([
+          apiClient.getFilterCounts(filter),
+          apiClient.getFilterCounts({ primary_breed: breed }),
+        ]);
+        expect(found.total, typed).toBeGreaterThanOrEqual(listed.total!);
       }
     },
     TIMEOUT

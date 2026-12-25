@@ -78,11 +78,11 @@ describe("rescuedogs_get_filter_counts handler", () => {
     vi.mocked(cacheService.getFilterCounts).mockReturnValue(undefined);
     vi.mocked(apiClient.getFilterCounts).mockResolvedValue(mockFilterCounts);
     vi.mocked(apiClient.suggestBreeds).mockResolvedValue([
-      { name: "Labrador Retriever", slug: "labrador-retriever", count: 39, matched_synonym: null },
+      { name: "Labrador Retriever", slug: "labrador-retriever", count: 39, matched_synonym: "lab" },
     ]);
 
     const handler = getHandler("rescuedogs_get_filter_counts");
-    const result = await handler({ current_filters: { breed: "Labrador" } });
+    const result = await handler({ current_filters: { breed: "Lab" } });
 
     expect(apiClient.getFilterCounts).toHaveBeenCalledWith(
       expect.objectContaining({ primary_breed: "Labrador Retriever" })

@@ -59,8 +59,9 @@ async function suggestBreeds(key: string): Promise<BreedSuggestion[]> {
  *
  * The API's `breed` parameter is an exact match on the text the rescue wrote,
  * so "German Shepherd Dog" found 25 of 59 dogs and "Labrador" none. The breed
- * lists count `primary_breed`, and the API's suggestions map part of a name or
- * a synonym to those same names.
+ * lists count `primary_breed`, and the API's suggestions map a synonym to those
+ * same names. Anything else, part of a name included, becomes a text search
+ * that says so rather than a claim about which breed was meant.
  *
  * Suggestions also include guesses at typos. Those are offered, never applied:
  * the closest listed name to "Australian Shepherd" can be Anatolian Shepherd.
@@ -100,13 +101,10 @@ export async function resolveBreed(
   const names = (term: string | null) => term !== null && normalizeBreed(term) === key;
   // Breeds with the typed text at the start of a word in their name
   const byName = suggestions.filter((s) => ` ${normalizeBreed(s.name)}`.includes(` ${key}`));
-  const [only] = byName.length === 1 ? byName : [];
-  // The first words of one breed's name are that breed ("Labrador"). Any other
-  // part may not be: with no Bull Terriers or Pugs listed, "Bull Terrier" is
-  // only part of Staffordshire Bull Terrier, and "Pug" of Puggle.
-  const chosen =
-    suggestions.find((s) => names(s.name) || names(s.matched_synonym)) ??
-    (only && normalizeBreed(only.name).startsWith(`${key} `) ? only : undefined);
+  // Only a whole name or synonym is a match. Part of a name may be another
+  // breed: with no Bull Terriers or Pugs listed, "Bull Terrier" is only part of
+  // Staffordshire Bull Terrier, and "Pug" of Puggle.
+  const chosen = suggestions.find((s) => names(s.name) || names(s.matched_synonym));
   const similar = suggestions.filter((s) => s !== chosen).map((s) => s.name);
   const list = similar.join(", ");
   const more =
@@ -130,7 +128,7 @@ export async function resolveBreed(
     };
   }
 
-  // The text is part of other breeds' names ("Shepherd", "Husky"): a text
+  // The text is part of listed names ("Labrador", "Shepherd"): a text
   // search finds them all, dogs with that name included, and claims no match.
   if (byName.length > 0) {
     return {

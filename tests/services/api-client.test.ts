@@ -124,6 +124,15 @@ describe("ApiClient", () => {
       const config = mockRequest.mock.calls[0]![0];
       expect(config.url).toBe("/api/search/suggest?q=podenco&limit=10");
     });
+
+    // A search waits for this, and works without it
+    it("gives up quickly, without a retry", async () => {
+      mockRequest.mockRejectedValue(createAxiosError(503, { detail: "down" }));
+
+      await expect(apiClient.suggestBreeds("podenco")).rejects.toThrow("Server error");
+      expect(mockRequest).toHaveBeenCalledOnce();
+      expect(mockRequest.mock.calls[0]![0].timeout).toBeLessThanOrEqual(3000);
+    });
   });
 
   describe("getBreedStats", () => {
