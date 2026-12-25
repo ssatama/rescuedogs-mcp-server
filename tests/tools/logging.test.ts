@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { wrapWithLogging } from "../../src/tools/index.js";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 
 type ToolHandler = (...args: unknown[]) => Promise<{
   content: Array<{ type: string; text?: string }>;

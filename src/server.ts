@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { McpServer } from "@modelcontextprotocol/server";
 import { registerAllTools } from "./tools/index.js";
 
 const require = createRequire(import.meta.url);
@@ -14,11 +14,19 @@ const INSTRUCTIONS =
   "instead. Call rescuedogs_get_filter_counts before narrowing further if a " +
   "search returns nothing.";
 
+// The same for every caller until the next deploy
+const UNCHANGING = { ttlMs: 5 * 60 * 1000, cacheScope: "public" } as const;
+
 /** Builds a fully configured MCP server. Shared by the stdio and HTTP entrypoints. */
 export function createMcpServer(): McpServer {
   const server = new McpServer(
     { name: "rescuedogs-mcp-server", version },
-    { instructions: INSTRUCTIONS }
+    {
+      instructions: INSTRUCTIONS,
+      // The tools are fixed, so there is nothing for a client to subscribe to
+      capabilities: { tools: { listChanged: false } },
+      cacheHints: { "tools/list": UNCHANGING, "server/discover": UNCHANGING },
+    }
   );
   registerAllTools(server);
   return server;

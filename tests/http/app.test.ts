@@ -1,9 +1,14 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
-import type { Server } from "node:http";
+import { request, type Server } from "node:http";
 import { AddressInfo } from "node:net";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { createHttpApp } from "../../src/http-app.js";
+import { createMcpServer } from "../../src/server.js";
+
+vi.mock("../../src/server.js", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../src/server.js")>();
+  return { createMcpServer: vi.fn(original.createMcpServer) };
+});
 
 vi.mock("../../src/services/api-client.js", () => ({
   apiClient: {
@@ -78,6 +83,97 @@ describe("http app", () => {
     expect(content[0]!.text).toContain("Adoption Fees");
 
     await client.close();
+  });
+
+  it("serves the 2026-07-28 protocol, without a fallback to 2025", async () => {
+    const client = new Client(
+      { name: "test", version: "1.0.0" },
+      { versionNegotiation: { mode: { pin: "2026-07-28" } } }
+    );
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${url}/mcp`)));
+
+    expect(client.getProtocolEra()).toBe("modern");
+    expect((await client.listTools()).tools).toHaveLength(8);
+    const result = await client.callTool({
+      name: "rescuedogs_get_adoption_guide",
+      arguments: { topic: "fees" },
+    });
+    expect(result.structuredContent).toMatchObject({ topic: "fees" });
+
+    await client.close();
+  });
+
+  it("answers a 2026-07-28 subscription and ends it, as nothing here changes", async () => {
+    const res = await fetch(`${url}/mcp`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "subscriptions/listen",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "subscriptions/listen",
+        params: {
+          notifications: { toolsListChanged: true },
+          _meta: {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": { name: "t", version: "1" },
+            "io.modelcontextprotocol/clientCapabilities": {},
+          },
+        },
+      }),
+      signal: AbortSignal.timeout(3000),
+    });
+    // Resolves only once the server closes the stream
+    const text = await res.text();
+    expect(res.status).toBe(200);
+    expect(text).not.toContain('"error"');
+  });
+
+  // The SDK's adapter would read up to 4 MB before refusing it
+  it.each([
+    ["text/plain", "x".repeat(2 * 1024 * 1024), 415],
+    ["application/json", "", 400],
+  ])("refuses a %s body it did not parse", async (type, body, status) => {
+    const res = await fetch(`${url}/mcp`, {
+      method: "POST",
+      headers: { "content-type": type, accept: "application/json, text/event-stream" },
+      body,
+    });
+    expect(res.status).toBe(status);
+    expect(await res.json()).toMatchObject({ jsonrpc: "2.0", id: null });
+  });
+
+  it.each(["a b<secret>", "secret@host"])("is not bothered by a malformed Host: %s", async (host) => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const status = await new Promise((resolve, reject) => {
+        const req = request(
+          `${url}/mcp`,
+          {
+            method: "POST",
+            headers: {
+              host,
+              "content-type": "application/json",
+              accept: "application/json, text/event-stream",
+            },
+          },
+          (res) => {
+            res.resume();
+            resolve(res.statusCode);
+          }
+        );
+        req.on("error", reject);
+        req.end(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }));
+      });
+      expect(status).toBe(200);
+      expect(JSON.stringify(spy.mock.calls)).not.toContain("secret");
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("isolates concurrent requests from each other", async () => {
@@ -161,11 +257,13 @@ describe("http app", () => {
       headers: {
         origin: "https://example.com",
         "access-control-request-method": "POST",
-        "access-control-request-headers": "content-type",
+        "access-control-request-headers": "content-type,mcp-protocol-version,mcp-method,mcp-name",
       },
     });
     expect(res.status).toBeLessThan(300);
     expect(res.headers.get("access-control-allow-origin")).toBeTruthy();
+    // Every 2026-07-28 request carries these
+    expect(res.headers.get("access-control-allow-headers")).toMatch(/mcp-method.*mcp-name/);
   });
 });
 
@@ -259,6 +357,81 @@ describe("client info logging", () => {
         client_version: "4.2.0",
       });
       expect(typeof inits[0]!.requested_protocol_version).toBe("string");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  // Answered with 200 and a "Method not found" error
+  it.each([{}, { _meta: {} }, { _meta: null }, null])(
+    "does not log a server/discover without a version: %j",
+    async (params) => {
+      const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        await post({ jsonrpc: "2.0", id: 1, method: "server/discover", params });
+        expect(logLines(spy).filter((l) => l.event === "mcp_initialize")).toEqual([]);
+      } finally {
+        spy.mockRestore();
+      }
+    }
+  );
+
+  it("logs why a request failed, once", async () => {
+    vi.mocked(createMcpServer).mockImplementationOnce(() => {
+      throw new Error("broken tool schema");
+    });
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(await post({ jsonrpc: "2.0", id: 1, method: "tools/list" })).toBe(500);
+      expect(logLines(spy).filter((l) => l.level === "error")).toEqual([
+        expect.objectContaining({ event: "mcp_request_failed", error: "broken tool schema" }),
+      ]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("does not log a refused request as a failure, or quote it", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const status = await post({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/list",
+        params: {
+          _meta: {
+            "io.modelcontextprotocol/protocolVersion": "secret-version",
+            "io.modelcontextprotocol/clientInfo": { name: "t", version: "1" },
+            "io.modelcontextprotocol/clientCapabilities": {},
+          },
+        },
+      });
+      expect(status).toBe(400);
+      expect(logLines(spy).map((l) => l.event)).toEqual(["mcp_request_rejected"]);
+      expect(JSON.stringify(logLines(spy))).not.toContain("secret-version");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("logs clientInfo once per 2026-07-28 connection", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const client = new Client(
+        { name: "modern-client", version: "1.2.3" },
+        { versionNegotiation: { mode: "auto" } }
+      );
+      await client.connect(new StreamableHTTPClientTransport(new URL(`${url}/mcp`)));
+      await client.listTools();
+      await client.close();
+
+      const inits = logLines(spy).filter((l) => l.event === "mcp_initialize");
+      expect(inits).toHaveLength(1);
+      expect(inits[0]).toMatchObject({
+        client: "modern-client",
+        client_version: "1.2.3",
+        requested_protocol_version: "2026-07-28",
+      });
     } finally {
       spy.mockRestore();
     }

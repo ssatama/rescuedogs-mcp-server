@@ -1,9 +1,9 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { apiClient } from "../services/api-client.js";
 import { cacheService } from "../services/cache-service.js";
 import { formatBreedStatsMarkdown } from "../services/formatters.js";
 import { ListBreedsInputSchema } from "../schemas/index.js";
-import { ListBreedsOutputShape } from "../schemas/output.js";
+import { ListBreedsOutputSchema } from "../schemas/output.js";
 
 export function registerListBreedsTool(server: McpServer): void {
   server.registerTool(
@@ -13,7 +13,7 @@ export function registerListBreedsTool(server: McpServer): void {
       description:
         "List the breeds that currently have rescue dogs available, with each breed's dog count, number of organizations, breed group and common personality traits; breeds with only 1 or 2 dogs come as names and counts, and not with breed_group, as their group isn't known. Narrow with breed_group, or with min_count to drop breeds with few dogs. Use it to find breed names and groups that exist before filtering rescuedogs_search_dogs by breed or breed_group.",
       inputSchema: ListBreedsInputSchema,
-      outputSchema: ListBreedsOutputShape,
+      outputSchema: ListBreedsOutputSchema,
       annotations: {
         title: "List available breeds",
         readOnlyHint: true,

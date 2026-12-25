@@ -131,7 +131,7 @@ const BreedMatchSchema = z
 
 const MatchNotesSchema = z.array(z.string()).optional();
 
-export const SearchDogsOutputShape = {
+export const SearchDogsOutputSchema = z.object({
   note: z.string().optional().describe("How the query was read, when that is in doubt"),
   breed_match: BreedMatchSchema,
   total: z.number().int().optional().describe("Dogs matching the search; absent if they couldn't be counted in time"),
@@ -144,9 +144,9 @@ export const SearchDogsOutputShape = {
       ),
     })
   ),
-};
+});
 
-export const MatchPreferencesOutputShape = {
+export const MatchPreferencesOutputSchema = z.object({
   count: z.number().int(),
   incomplete: z
     .boolean()
@@ -175,16 +175,16 @@ export const MatchPreferencesOutputShape = {
       })
     )
     .describe("Best matches first"),
-};
+});
 
-export const GetDogDetailsOutputShape = { dog: DogSchema };
+export const GetDogDetailsOutputSchema = z.object({ dog: DogSchema });
 
-export const ListOrganizationsOutputShape = {
+export const ListOrganizationsOutputSchema = z.object({
   count: z.number().int(),
   organizations: z.array(OrganizationSchema),
-};
+});
 
-export const GetStatisticsOutputShape = {
+export const GetStatisticsOutputSchema = z.object({
   total_dogs: z.number().int(),
   total_organizations: z.number().int(),
   new_this_week: z.number().int(),
@@ -203,9 +203,9 @@ export const GetStatisticsOutputShape = {
       dog_count: z.number().int(),
     })
   ),
-};
+});
 
-export const ListBreedsOutputShape = {
+export const ListBreedsOutputSchema = z.object({
   total_dogs: z.number().int().describe("Dogs in the breeds matching the filters; dogs of unknown breed are not counted"),
   unique_breeds: z.number().int().describe("Breeds matching the filters, rare ones included; limit may cut the breeds list"),
   breeds: z.array(
@@ -223,14 +223,14 @@ export const ListBreedsOutputShape = {
     .array(z.object({ primary_breed: z.string(), count: z.number().int() }))
     .optional()
     .describe("Breeds with 1 or 2 dogs. Absent with breed_group, as their group isn't known"),
-};
+});
 
 const LifestyleCountSchema = z.object({
   count: z.number().int().describe("Dogs the filter would show"),
   known: z.number().int().describe("Dogs whose profile records this at all"),
 });
 
-export const GetFilterCountsOutputShape = {
+export const GetFilterCountsOutputSchema = z.object({
   breed_match: BreedMatchSchema,
   total: z
     .number()
@@ -260,10 +260,10 @@ export const GetFilterCountsOutputShape = {
   location_country_options: z
     .array(FilterOptionSchema)
     .describe("Countries dogs are currently located in"),
-};
+});
 
-export const GetAdoptionGuideOutputShape = {
+export const GetAdoptionGuideOutputSchema = z.object({
   topic: z.string(),
   country: z.string().optional(),
   guide: z.string().describe("Markdown guide content"),
-};
+});

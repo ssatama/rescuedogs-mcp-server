@@ -1,7 +1,6 @@
 import { vi } from "vitest";
-import { z } from "zod";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
+import type { z } from "zod";
+import type { McpServer, ToolAnnotations } from "@modelcontextprotocol/server";
 
 type ToolHandler = (input: Record<string, unknown>) => Promise<{
   content: Array<{ type: string; text?: string; data?: string; mimeType?: string }>;
@@ -44,10 +43,9 @@ export function createMockServer() {
    */
   function getHandler(toolName: string): ToolHandler {
     const { config, handler } = getTool(toolName);
-    const shape = config.outputSchema as z.ZodRawShape | undefined;
-    if (!shape) return handler;
+    const schema = config.outputSchema as z.ZodType | undefined;
+    if (!schema) return handler;
 
-    const schema = z.object(shape);
     return async (input) => {
       const result = await handler(input);
       if (result.isError) return result;
