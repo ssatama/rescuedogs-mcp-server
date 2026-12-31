@@ -568,7 +568,9 @@ describe("client info logging", () => {
     }
   });
 
-  it("names 2026-07-28 probes and keeps Railway's request id", async () => {
+  // The id leads to the caller's IP in Railway's access logs, and PRIVACY.md
+  // says no identifiers are logged
+  it("names 2026-07-28 probes without Railway's request id", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       const status = await rawPost(
@@ -581,23 +583,8 @@ describe("client info logging", () => {
       expect(rejectedLines(spy)[0]).toMatchObject({
         protocol_version: "2026-07-28",
         methods: ["server/discover"],
-        request_id: "oH2h7rYwT2a1PhTrYqdHTg",
       });
-    } finally {
-      spy.mockRestore();
-    }
-  });
-
-  it("drops a request id that is not Railway-shaped", async () => {
-    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      expect(
-        await rawPost('{"jsonrpc":', { "x-railway-request-id": "user@example.com" })
-      ).toBe(400);
-
-      await vi.waitFor(() => expect(rejectedLines(spy)).toHaveLength(1));
-      expect(rejectedLines(spy)[0]).not.toHaveProperty("request_id");
-      expect(JSON.stringify(rejectedLines(spy)[0])).not.toContain("user@example.com");
+      expect(JSON.stringify(rejectedLines(spy)[0])).not.toContain("oH2h7rYwT2a1PhTrYqdHTg");
     } finally {
       spy.mockRestore();
     }
