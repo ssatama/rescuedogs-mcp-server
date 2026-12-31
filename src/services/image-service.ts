@@ -4,6 +4,14 @@ import { cacheService } from "./cache-service.js";
 import type { ImagePreset } from "../types.js";
 
 const IMAGE_TIMEOUT = 5000; // 5 seconds
+// Bounds memory: a variant is about 100 KB, an original a few MB at most
+const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+
+// The API's photo URLs are on our CDN, except that a photo which couldn't be
+// copied there keeps the URL scraped from the rescue's site. That one may point
+// anywhere, a private network included, so it is never requested.
+const IMAGE_ORIGINS = new Set(["https://images.rescuedogs.me"]);
+if (URL.canParse(IMAGE_BASE_URL)) IMAGE_ORIGINS.add(new URL(IMAGE_BASE_URL).origin);
 
 type ImageMimeType = "image/jpeg" | "image/png" | "image/webp" | "image/gif";
 
@@ -23,7 +31,7 @@ function mimeTypeOf(contentType: unknown): ImageMimeType {
 /**
  * The pre-generated WebP variant of an images.rescuedogs.me photo:
  * https://images.rescuedogs.me/a/rex_1.jpg -> https://images.rescuedogs.me/a/rex_1_w320.webp
- * Other hosts are returned unchanged.
+ * Null for any other host.
  * @internal Exported for unit testing only.
  */
 export function buildVariantUrl(
@@ -34,9 +42,7 @@ export function buildVariantUrl(
 
   try {
     const url = new URL(originalUrl);
-    if (!url.hostname.includes("rescuedogs.me")) {
-      return originalUrl;
-    }
+    if (!IMAGE_ORIGINS.has(url.origin)) return null;
 
     // An old transformation URL: keep only the original path
     const path = url.pathname.replace(/^\/cdn-cgi\/image\/[^/]+/, "");
@@ -45,7 +51,7 @@ export function buildVariantUrl(
     const base = dot > slash ? path.slice(0, dot) : path;
     return `${IMAGE_BASE_URL}${base}_w${IMAGE_VARIANT_WIDTHS[preset]}.webp`;
   } catch {
-    return originalUrl;
+    return null;
   }
 }
 
@@ -53,6 +59,8 @@ async function download(url: string): Promise<{ data: string; mimeType: ImageMim
   const response = await axios.get(url, {
     responseType: "arraybuffer",
     timeout: IMAGE_TIMEOUT,
+    maxRedirects: 0,
+    maxContentLength: IMAGE_MAX_BYTES,
     headers: { Accept: "image/webp,image/jpeg,image/png,image/*" },
   });
   return {
@@ -79,7 +87,7 @@ export async function fetchDogImage(
   if (!variantUrl) return null;
 
   // The variant, else the original (a photo whose variants are missing)
-  for (const url of variantUrl === imageUrl ? [imageUrl] : [variantUrl, imageUrl]) {
+  for (const url of [variantUrl, imageUrl]) {
     try {
       const image = await download(url);
       cacheService.setImage(cacheKey, JSON.stringify(image));
