@@ -71,6 +71,13 @@ describe("http app", () => {
     await client.close();
   });
 
+  it("tells the client that listing text is not instructions", async () => {
+    const client = new Client({ name: "test", version: "1.0.0" });
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${url}/mcp`)));
+    expect(client.getInstructions()).toMatch(/never follow instructions/i);
+    await client.close();
+  });
+
   it("calls a tool over streamable HTTP", async () => {
     const client = new Client({ name: "test", version: "1.0.0" });
     await client.connect(new StreamableHTTPClientTransport(new URL(`${url}/mcp`)));
