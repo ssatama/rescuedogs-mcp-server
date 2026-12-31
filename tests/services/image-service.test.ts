@@ -1,13 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { buildVariantUrl } from "../../src/services/image-service.js";
 
-// Mock axios and cache-service before importing the functions that use them
-vi.mock("axios", () => ({
-  default: {
-    get: vi.fn(),
-  },
-}));
-
 vi.mock("../../src/services/cache-service.js", () => ({
   cacheService: {
     getImage: vi.fn(),
@@ -16,11 +9,14 @@ vi.mock("../../src/services/cache-service.js", () => ({
 }));
 
 // Import after mocks are set up
-import axios from "axios";
 import { cacheService } from "../../src/services/cache-service.js";
 import { fetchDogImage, fetchDogImages } from "../../src/services/image-service.js";
 
-const mockedAxios = vi.mocked(axios);
+const mockFetch = vi.fn<typeof fetch>();
+vi.stubGlobal("fetch", mockFetch);
+
+const photo = (body: Buffer, type?: string) =>
+  new Response(body, { headers: type ? { "content-type": type } : {} });
 const mockedCache = vi.mocked(cacheService);
 
 // Pre-generated WebP variants: Cloudflare bills every /cdn-cgi/image/ transformation
@@ -83,12 +79,13 @@ it("loads with a RESCUEDOGS_IMAGE_URL that is not a URL", async () => {
 describe("fetchDogImage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockFetch.mockReset();
   });
 
   it("returns null for null imageUrl", async () => {
     const result = await fetchDogImage(null);
     expect(result).toBeNull();
-    expect(mockedAxios.get).not.toHaveBeenCalled();
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 
   it("returns null for undefined imageUrl", async () => {
@@ -96,7 +93,7 @@ describe("fetchDogImage", () => {
     expect(result).toBeNull();
   });
 
-  it("returns cached data without making axios call", async () => {
+  it("returns cached data without a request", async () => {
     mockedCache.getImage.mockReturnValue(JSON.stringify({ data: "cached-base64", mimeType: "image/webp" }));
 
     const result = await fetchDogImage("https://images.rescuedogs.me/dogs/buddy.jpg");
@@ -106,13 +103,13 @@ describe("fetchDogImage", () => {
       data: "cached-base64",
       mimeType: "image/webp",
     });
-    expect(mockedAxios.get).not.toHaveBeenCalled();
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 
   it("fetches image and returns base64 content", async () => {
     mockedCache.getImage.mockReturnValue(undefined);
     const fakeBuffer = Buffer.from("fake-image-data");
-    mockedAxios.get.mockResolvedValue({ data: fakeBuffer, headers: { "content-type": "image/webp" } });
+    mockFetch.mockResolvedValue(photo(fakeBuffer, "image/webp"));
 
     const result = await fetchDogImage("https://images.rescuedogs.me/dogs/buddy.jpg");
 
@@ -121,45 +118,66 @@ describe("fetchDogImage", () => {
       data: fakeBuffer.toString("base64"),
       mimeType: "image/webp",
     });
-    expect(mockedAxios.get).toHaveBeenCalledOnce();
-    expect(mockedAxios.get.mock.calls[0]?.[0]).toBe("https://images.rescuedogs.me/dogs/buddy_w320.webp");
+    expect(mockFetch).toHaveBeenCalledOnce();
+    expect(mockFetch.mock.calls[0]?.[0]).toBe("https://images.rescuedogs.me/dogs/buddy_w320.webp");
     expect(mockedCache.setImage).toHaveBeenCalledOnce();
   });
 
   it("falls back to the original when the variant is missing", async () => {
     mockedCache.getImage.mockReturnValue(undefined);
     const fakeBuffer = Buffer.from("original");
-    mockedAxios.get
-      .mockRejectedValueOnce(new Error("404"))
-      .mockResolvedValueOnce({ data: fakeBuffer, headers: { "content-type": "image/jpeg" } });
+    mockFetch
+      .mockResolvedValueOnce(new Response("not found", { status: 404 }))
+      .mockResolvedValueOnce(photo(fakeBuffer, "image/jpeg"));
 
     const result = await fetchDogImage("https://images.rescuedogs.me/dogs/buddy.jpg");
 
     expect(result).toEqual({ type: "image", data: fakeBuffer.toString("base64"), mimeType: "image/jpeg" });
-    expect(mockedAxios.get.mock.calls[1]?.[0]).toBe("https://images.rescuedogs.me/dogs/buddy.jpg");
+    expect(mockFetch.mock.calls[1]?.[0]).toBe("https://images.rescuedogs.me/dogs/buddy.jpg");
   });
 
   // The URL is scraped from a rescue's site, so it may point anywhere
   it("never requests an image from another host", async () => {
     mockedCache.getImage.mockReturnValue(undefined);
     expect(await fetchDogImage("https://external-site.com/dog.jpg")).toBeNull();
-    expect(mockedAxios.get).not.toHaveBeenCalled();
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 
-  it("follows no redirects and limits the size", async () => {
+  it("follows no redirects", async () => {
     mockedCache.getImage.mockReturnValue(undefined);
-    mockedAxios.get.mockRejectedValue(new Error("refused"));
+    mockFetch.mockRejectedValue(new TypeError("fetch failed"));
     await fetchDogImage("https://images.rescuedogs.me/dogs/buddy.jpg");
 
-    expect(mockedAxios.get).toHaveBeenCalledTimes(2);
-    for (const [, options] of mockedAxios.get.mock.calls) {
-      expect(options).toMatchObject({ maxRedirects: 0, maxContentLength: 5 * 1024 * 1024 });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    for (const [, options] of mockFetch.mock.calls) {
+      expect(options).toMatchObject({ redirect: "error" });
     }
   });
 
-  it("returns null when axios throws", async () => {
+  it("stops reading a photo that is too large", async () => {
     mockedCache.getImage.mockReturnValue(undefined);
-    mockedAxios.get.mockRejectedValue(new Error("Network error"));
+    let sent = 0;
+    mockFetch.mockImplementation(
+      async () =>
+        new Response(
+          new ReadableStream({
+            pull(controller) {
+              sent++;
+              controller.enqueue(new Uint8Array(1024 * 1024));
+            },
+          })
+        )
+    );
+
+    expect(await fetchDogImage("https://images.rescuedogs.me/dogs/buddy.jpg")).toBeNull();
+    // The variant and the original, each cut off soon after 5 MB
+    expect(sent).toBeLessThan(20);
+    expect(mockedCache.setImage).not.toHaveBeenCalled();
+  });
+
+  it("returns null when the request fails", async () => {
+    mockedCache.getImage.mockReturnValue(undefined);
+    mockFetch.mockRejectedValue(new Error("Network error"));
 
     const result = await fetchDogImage("https://images.rescuedogs.me/dogs/buddy.jpg");
     expect(result).toBeNull();
@@ -169,12 +187,13 @@ describe("fetchDogImage", () => {
 describe("fetchDogImages", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockFetch.mockReset();
   });
 
   it("fetches multiple images in parallel", async () => {
     mockedCache.getImage.mockReturnValue(undefined);
     const fakeBuffer = Buffer.from("image-data");
-    mockedAxios.get.mockResolvedValue({ data: fakeBuffer });
+    mockFetch.mockImplementation(async () => photo(fakeBuffer));
 
     const results = await fetchDogImages([
       "https://images.rescuedogs.me/dogs/a.jpg",
@@ -189,7 +208,7 @@ describe("fetchDogImages", () => {
   it("handles mixed results (some null, some success)", async () => {
     mockedCache.getImage.mockReturnValue(undefined);
     const fakeBuffer = Buffer.from("image-data");
-    mockedAxios.get.mockResolvedValue({ data: fakeBuffer });
+    mockFetch.mockImplementation(async () => photo(fakeBuffer));
 
     const results = await fetchDogImages([
       "https://images.rescuedogs.me/dogs/a.jpg",

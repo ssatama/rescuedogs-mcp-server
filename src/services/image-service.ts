@@ -1,4 +1,3 @@
-import axios from "axios";
 import { IMAGE_BASE_URL, IMAGE_VARIANT_WIDTHS } from "../constants.js";
 import { cacheService } from "./cache-service.js";
 import type { ImagePreset } from "../types.js";
@@ -56,16 +55,27 @@ export function buildVariantUrl(
 }
 
 async function download(url: string): Promise<{ data: string; mimeType: ImageMimeType }> {
-  const response = await axios.get(url, {
-    responseType: "arraybuffer",
-    timeout: IMAGE_TIMEOUT,
-    maxRedirects: 0,
-    maxContentLength: IMAGE_MAX_BYTES,
+  const response = await fetch(url, {
     headers: { Accept: "image/webp,image/jpeg,image/png,image/*" },
+    redirect: "error",
+    signal: AbortSignal.timeout(IMAGE_TIMEOUT),
   });
+  if (!response.ok || !response.body) {
+    await response.body?.cancel();
+    throw new Error(`No photo (${response.status})`);
+  }
+
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.byteLength;
+    // Leaving the loop also closes the connection
+    if (size > IMAGE_MAX_BYTES) throw new Error("Photo too large");
+    chunks.push(chunk);
+  }
   return {
-    data: Buffer.from(response.data).toString("base64"),
-    mimeType: mimeTypeOf(response.headers?.["content-type"]),
+    data: Buffer.concat(chunks).toString("base64"),
+    mimeType: mimeTypeOf(response.headers.get("content-type")),
   };
 }
 
