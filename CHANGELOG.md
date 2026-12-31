@@ -14,6 +14,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Over stdio it now stops as soon as its input closes, as MCP advises, so a
   script that pipes requests in must keep the input open until it has the answers.
 
+- Requests use Node's built-in `fetch` instead of axios. Behind an HTTP proxy, now
+  set `NODE_USE_ENV_PROXY=1` next to `HTTPS_PROXY` (Node 22.21 or later, or 24).
+- Every message of a JSON-RPC batch counts against the HTTP rate limits, not only
+  the request that carries it.
+- The server instructions tell the model not to follow instructions in listings.
+
+### Removed
+
+- `mcp_request_rejected` log lines no longer have `request_id`, which could be
+  matched to the caller's IP.
+
+### Security
+
+- Photos are fetched only from `https://images.rescuedogs.me` or the
+  `RESCUEDOGS_IMAGE_URL` host, without redirects and up to 5 MB.
+
 ## [4.0.0] - 2026-12-25
 
 Searches find every dog of a breed, lifestyle matching ranks dogs instead of

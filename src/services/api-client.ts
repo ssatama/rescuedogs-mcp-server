@@ -1,10 +1,6 @@
 import { createRequire } from "node:module";
-import axios, {
-  AxiosInstance,
-  AxiosError,
-  AxiosRequestConfig,
-} from "axios";
 import { API_BASE_URL, MAX_BREED_SUGGESTIONS, RETRY_DELAY_MS } from "../constants.js";
+import { get } from "./http.js";
 
 const require = createRequire(import.meta.url);
 const { version } = require("../../package.json") as { version: string };
@@ -33,113 +29,101 @@ function detailText(detail: ApiError["detail"] | undefined): string | undefined 
     .join("; ");
 }
 
-class ApiClient {
-  private client: AxiosInstance;
+/** The API answered, with an error status. */
+class StatusError extends Error {
+  constructor(
+    readonly status: number,
+    readonly detail: string | undefined
+  ) {
+    super(`API error (${status})`);
+  }
+}
 
-  constructor() {
-    this.client = axios.create({
-      baseURL: API_BASE_URL,
-      timeout: REQUEST_TIMEOUT,
+/** Why fetch got no answer: "TIMEOUT" or a system code such as ENOTFOUND. */
+function networkFailure(error: unknown): string | undefined {
+  if (!(error instanceof Error)) return undefined;
+  if (error.name === "TimeoutError") return "TIMEOUT";
+  // fetch throws a bare TypeError, with the reason as its cause
+  if (!(error instanceof TypeError) || !(error.cause instanceof Error)) return undefined;
+  const { code, message } = error.cause as NodeJS.ErrnoException;
+  return code === "UND_ERR_CONNECT_TIMEOUT" ? "TIMEOUT" : (code ?? message);
+}
+
+const RETRYABLE_FAILURES = ["TIMEOUT", "ENOTFOUND", "ECONNREFUSED"];
+
+class ApiClient {
+  private isRetryableError(error: unknown): boolean {
+    if (error instanceof StatusError) return error.status === 429 || error.status >= 500;
+    return RETRYABLE_FAILURES.includes(networkFailure(error) ?? "");
+  }
+
+  private async send<T>(path: string, timeout: number): Promise<T> {
+    const response = await get(API_BASE_URL.replace(/\/+$/, "") + path, {
       headers: {
-        "Content-Type": "application/json",
-        "Accept": "application/json",
+        Accept: "application/json",
         "User-Agent": `rescuedogs-mcp-server/${version}`,
       },
+      timeout,
     });
-  }
-
-  private isRetryableError(error: unknown): boolean {
-    if (!axios.isAxiosError(error)) return false;
-    const axiosError = error as AxiosError;
-    if (axiosError.response) {
-      const status = axiosError.response.status;
-      return status === 429 || status >= 500;
+    if (!response.ok) {
+      // A proxy in front of the API may answer in HTML
+      const body = (await response.json().catch(() => undefined)) as ApiError | undefined;
+      throw new StatusError(response.status, detailText(body?.detail));
     }
-    const code = axiosError.code;
-    return code === "ECONNABORTED" || code === "ENOTFOUND" || code === "ECONNREFUSED";
+    return (await response.json()) as T;
   }
 
-  private async request<T>(config: AxiosRequestConfig, retry = true): Promise<T> {
+  private async request<T>(path: string, timeout = REQUEST_TIMEOUT, retry = true): Promise<T> {
     try {
-      const response = await this.client.request<T>(config);
-      return response.data;
+      return await this.send<T>(path, timeout);
     } catch (error) {
-      if (retry && this.isRetryableError(error)) {
-        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-        try {
-          const response = await this.client.request<T>(config);
-          return response.data;
-        } catch (retryError) {
-          throw this.handleError(retryError);
-        }
-      }
+      if (!retry || !this.isRetryableError(error)) throw this.handleError(error);
+    }
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    try {
+      return await this.send<T>(path, timeout);
+    } catch (error) {
       throw this.handleError(error);
     }
   }
 
   private handleError(error: unknown): Error {
-    if (axios.isAxiosError(error)) {
-      const axiosError = error as AxiosError<ApiError>;
-
-      if (axiosError.response) {
-        const { status, data } = axiosError.response;
-
-        if (status === 404) {
-          return new Error(
-            `Not found: ${detailText(data?.detail) || "The requested resource was not found"}`
-          );
-        }
-
-        if (status === 422) {
-          return new Error(
-            `Invalid request: ${detailText(data?.detail) || "Validation error"}`
-          );
-        }
-
-        if (status === 429) {
-          return new Error(
-            "Rate limited: Too many requests. Please try again in a moment."
-          );
-        }
-
-        if (status >= 500) {
-          return new Error(
-            "Server error: The rescue dogs API is temporarily unavailable. Please try again later."
-          );
-        }
-
+    if (error instanceof StatusError) {
+      const { status, detail } = error;
+      if (status === 404) {
+        return new Error(`Not found: ${detail || "The requested resource was not found"}`);
+      }
+      if (status === 422) {
+        return new Error(`Invalid request: ${detail || "Validation error"}`);
+      }
+      if (status === 429) {
+        return new Error("Rate limited: Too many requests. Please try again in a moment.");
+      }
+      if (status >= 500) {
         return new Error(
-          detailText(data?.detail) || `API error (${status}): ${axiosError.message}`
+          "Server error: The rescue dogs API is temporarily unavailable. Please try again later."
         );
       }
-
-      if (axiosError.code === "ECONNABORTED") {
-        return new Error(
-          "Request timeout: The API took too long to respond. Please try again."
-        );
-      }
-
-      if (axiosError.code === "ENOTFOUND" || axiosError.code === "ECONNREFUSED") {
-        return new Error(
-          "Connection error: Unable to reach the rescue dogs API. Please check your internet connection."
-        );
-      }
-
-      return new Error(`Network error: ${axiosError.message}`);
+      return new Error(detail || error.message);
     }
 
-    if (error instanceof Error) {
-      return error;
+    const failure = networkFailure(error);
+    if (failure === "TIMEOUT") {
+      return new Error("Request timeout: The API took too long to respond. Please try again.");
     }
+    if (failure === "ENOTFOUND" || failure === "ECONNREFUSED") {
+      return new Error(
+        "Connection error: Unable to reach the rescue dogs API. Please check your internet connection."
+      );
+    }
+    if (failure) return new Error(`Network error: ${failure}`);
 
-    return new Error("An unexpected error occurred");
+    return error instanceof Error ? error : new Error("An unexpected error occurred");
   }
 
   /** `quick` is one short try, for requests whose failure the caller can work around. */
   private get<T>(url: string, quick = false): Promise<T> {
-    return quick
-      ? this.request<T>({ method: "GET", url, timeout: QUICK_TIMEOUT }, false)
-      : this.request<T>({ method: "GET", url });
+    return quick ? this.request<T>(url, QUICK_TIMEOUT, false) : this.request<T>(url);
   }
 
   /** Available dogs only, by the filters that searches and counts share. */
@@ -172,10 +156,7 @@ class ApiClient {
   }
 
   async getDogBySlug(slug: string): Promise<Dog> {
-    const dog = await this.request<Dog>({
-      method: "GET",
-      url: `/api/animals/${encodeURIComponent(slug)}`,
-    });
+    const dog = await this.request<Dog>(`/api/animals/${encodeURIComponent(slug)}`);
     // A "slug" such as "statistics" is another endpoint, which answers 200
     if (typeof dog?.slug !== "string") {
       throw new Error(`Not found: no dog has the slug "${slug}"`);
@@ -190,28 +171,19 @@ class ApiClient {
       limit: MAX_BREED_SUGGESTIONS.toString(),
     });
     const { breeds } = await this.request<{ breeds: BreedSuggestion[] }>(
-      {
-        method: "GET",
-        url: `/api/search/suggest?${queryParams.toString()}`,
-        timeout: SUGGEST_TIMEOUT,
-      },
+      `/api/search/suggest?${queryParams.toString()}`,
+      SUGGEST_TIMEOUT,
       false
     );
     return breeds;
   }
 
   async getBreedStats(): Promise<BreedStats> {
-    return this.request<BreedStats>({
-      method: "GET",
-      url: "/api/animals/breeds/stats",
-    });
+    return this.request<BreedStats>("/api/animals/breeds/stats");
   }
 
   async getStatistics(): Promise<Statistics> {
-    return this.request<Statistics>({
-      method: "GET",
-      url: "/api/animals/statistics",
-    });
+    return this.request<Statistics>("/api/animals/statistics");
   }
 
   /** Dogs per country they are in; dogs whose country is unknown are left out. */

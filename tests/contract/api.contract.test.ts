@@ -1,7 +1,7 @@
 /**
  * Contract tests against the live rescuedogs API.
  *
- * The unit tests mock axios and then assert the URL the client itself built,
+ * The unit tests mock fetch and then assert the URL the client itself built,
  * which is tautological: it let /api/enhanced_animals/* 404 in production
  * while the suite stayed green. These tests make real requests and assert the
  * fields the formatters and tools actually read.
