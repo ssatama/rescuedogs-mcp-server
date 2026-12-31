@@ -308,6 +308,41 @@ describe("rate limiting", () => {
     await close(server);
   });
 
+  // Without this, 100 tool calls in one POST spend one request of the allowance
+  it("counts every message of a batch", async () => {
+    const { server, url } = await listen(
+      createHttpApp({ rateLimit: { burst: 10, burstWindowMs: 60_000 } })
+    );
+    const post = (body: unknown) =>
+      fetch(`${url}/mcp`, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+        body: JSON.stringify(body),
+      });
+    const batch = (size: number) =>
+      Array.from({ length: size }, (_, id) => ({ jsonrpc: "2.0", id, method: "ping" }));
+
+    expect((await post(batch(6))).status).toBe(200);
+    const refused = await post(batch(6));
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
+    await expect(refused.json()).resolves.toMatchObject({ error: { code: -32000 } });
+    await close(server);
+  });
+
+  it("applies the hourly allowance to batches too", async () => {
+    const { server, url } = await listen(createHttpApp({ rateLimit: { sustained: 5 } }));
+    const res = await fetch(`${url}/mcp`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+      body: JSON.stringify(
+        Array.from({ length: 6 }, (_, id) => ({ jsonrpc: "2.0", id, method: "ping" }))
+      ),
+    });
+    expect(res.status).toBe(429);
+    await close(server);
+  });
+
   it("does not rate limit the health check", async () => {
     const { server, url } = await listen(
       createHttpApp({ rateLimit: { burst: 2, burstWindowMs: 60_000 } })

@@ -3,9 +3,10 @@ import express, {
   type Express,
   type NextFunction,
   type Request,
+  type RequestHandler,
   type Response,
 } from "express";
-import { rateLimit } from "express-rate-limit";
+import { ipKeyGenerator, MemoryStore, rateLimit } from "express-rate-limit";
 import { toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler, isInitializeRequest, ProtocolError } from "@modelcontextprotocol/server";
 import { createMcpServer } from "./server.js";
@@ -83,7 +84,7 @@ export function createHttpApp(options: HttpAppOptions = {}): Express {
     });
   }
 
-  const limiters = buildLimiters(options.rateLimit);
+  const { limiters, chargeBatch } = buildLimiters(options.rateLimit);
   app.post(
     "/mcp",
     // First, so rate-limited and unparseable requests are logged too. On
@@ -95,6 +96,7 @@ export function createHttpApp(options: HttpAppOptions = {}): Express {
     ...limiters,
     express.json({ limit: JSON_BODY_LIMIT }),
     refuseUnparsedBody,
+    chargeBatch,
     handleMcpRequest
   );
 
@@ -173,7 +175,10 @@ function rpcError(code: number, message: string) {
 }
 
 function buildLimiters(config: RateLimitOptions | false | undefined) {
-  if (config === false) return [];
+  if (config === false) {
+    const chargeBatch: RequestHandler = (_req, _res, next) => next();
+    return { limiters: [], chargeBatch };
+  }
 
   const {
     burst = RATE_LIMITS.BURST,
@@ -182,23 +187,44 @@ function buildLimiters(config: RateLimitOptions | false | undefined) {
     sustainedWindowMs = RATE_LIMITS.SUSTAINED_WINDOW_MS,
   } = config ?? {};
 
-  const common = {
-    standardHeaders: "draft-8" as const,
-    legacyHeaders: false,
-    message: {
-      jsonrpc: "2.0",
-      error: {
-        code: -32000,
-        message: "Rate limit exceeded. Please retry in a moment.",
-      },
-      id: null,
-    },
+  const message = rpcError(-32000, "Rate limit exceeded. Please retry in a moment.");
+  const keyGenerator = (req: Request) => ipKeyGenerator(req.ip ?? "");
+  const allowances = [
+    { limit: burst, windowMs: burstWindowMs, store: new MemoryStore() },
+    { limit: sustained, windowMs: sustainedWindowMs, store: new MemoryStore() },
+  ];
+
+  /**
+   * The limiters run before the body is parsed, so they count a POST as one
+   * request. A batch holds up to 100 tool calls: charge for the rest of them.
+   */
+  const chargeBatch: RequestHandler = async (req, res, next) => {
+    const extra = Array.isArray(req.body) ? req.body.length - 1 : 0;
+    const key = keyGenerator(req);
+    for (const { limit, windowMs, store } of allowances) {
+      for (let i = 0; i < extra; i++) {
+        const { totalHits, resetTime } = await store.increment(key);
+        if (totalHits > limit) {
+          const waitMs = resetTime ? resetTime.getTime() - Date.now() : windowMs;
+          res.set("Retry-After", String(Math.max(1, Math.ceil(waitMs / 1000))));
+          res.status(429).json(message);
+          return;
+        }
+      }
+    }
+    next();
   };
 
-  return [
-    rateLimit({ ...common, windowMs: burstWindowMs, limit: burst }),
-    rateLimit({ ...common, windowMs: sustainedWindowMs, limit: sustained }),
-  ];
+  const limiters = allowances.map((allowance) =>
+    rateLimit({
+      ...allowance,
+      keyGenerator,
+      standardHeaders: "draft-8",
+      legacyHeaders: false,
+      message,
+    })
+  );
+  return { limiters, chargeBatch };
 }
 
 /**
