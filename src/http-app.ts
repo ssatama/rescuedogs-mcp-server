@@ -3,9 +3,10 @@ import express, {
   type Express,
   type NextFunction,
   type Request,
+  type RequestHandler,
   type Response,
 } from "express";
-import { rateLimit } from "express-rate-limit";
+import { ipKeyGenerator, MemoryStore, rateLimit } from "express-rate-limit";
 import { toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler, isInitializeRequest, ProtocolError } from "@modelcontextprotocol/server";
 import { createMcpServer } from "./server.js";
@@ -27,6 +28,8 @@ export interface HttpAppOptions {
 }
 
 const JSON_BODY_LIMIT = "1mb";
+// The SDK's own limit, checked before a batch is charged for
+const MAX_BATCH = 100;
 const DEFAULT_PORT = 3000;
 
 /**
@@ -83,7 +86,7 @@ export function createHttpApp(options: HttpAppOptions = {}): Express {
     });
   }
 
-  const limiters = buildLimiters(options.rateLimit);
+  const { limiters, chargeBatch } = buildLimiters(options.rateLimit);
   app.post(
     "/mcp",
     // First, so rate-limited and unparseable requests are logged too. On
@@ -95,6 +98,7 @@ export function createHttpApp(options: HttpAppOptions = {}): Express {
     ...limiters,
     express.json({ limit: JSON_BODY_LIMIT }),
     refuseUnparsedBody,
+    chargeBatch,
     handleMcpRequest
   );
 
@@ -173,7 +177,10 @@ function rpcError(code: number, message: string) {
 }
 
 function buildLimiters(config: RateLimitOptions | false | undefined) {
-  if (config === false) return [];
+  if (config === false) {
+    const chargeBatch: RequestHandler = (_req, _res, next) => next();
+    return { limiters: [], chargeBatch };
+  }
 
   const {
     burst = RATE_LIMITS.BURST,
@@ -182,23 +189,53 @@ function buildLimiters(config: RateLimitOptions | false | undefined) {
     sustainedWindowMs = RATE_LIMITS.SUSTAINED_WINDOW_MS,
   } = config ?? {};
 
-  const common = {
-    standardHeaders: "draft-8" as const,
-    legacyHeaders: false,
-    message: {
-      jsonrpc: "2.0",
-      error: {
-        code: -32000,
-        message: "Rate limit exceeded. Please retry in a moment.",
-      },
-      id: null,
-    },
+  const message = rpcError(-32000, "Rate limit exceeded. Please retry in a moment.");
+  const keyGenerator = (req: Request) => ipKeyGenerator(req.ip ?? "");
+  const allowances = [
+    { limit: burst, windowMs: burstWindowMs, store: new MemoryStore() },
+    { limit: sustained, windowMs: sustainedWindowMs, store: new MemoryStore() },
+  ];
+
+  /**
+   * The limiters run before the body is parsed, so they count a POST as one
+   * request. Charge for the other messages of a batch, unless they don't all
+   * fit: then the batch is refused, and costs only the POST.
+   */
+  const chargeBatch: RequestHandler = async (req, res, next) => {
+    const size = Array.isArray(req.body) ? req.body.length : 1;
+    if (size > MAX_BATCH) {
+      res.status(400).json(rpcError(-32600, `Batch must not exceed ${MAX_BATCH} messages`));
+      return;
+    }
+    const extra = size - 1;
+    // The limiters wrote it before the batch was counted, so it is too high
+    if (extra > 0) res.removeHeader("RateLimit");
+    const key = keyGenerator(req);
+    for (const { limit, windowMs, store } of allowances) {
+      const { totalHits = 0, resetTime } = (await store.get(key)) ?? {};
+      if (extra > 0 && totalHits + extra > limit) {
+        const waitMs = resetTime ? resetTime.getTime() - Date.now() : windowMs;
+        res.set("Retry-After", String(Math.max(1, Math.ceil(waitMs / 1000))));
+        res.status(429).json(message);
+        return;
+      }
+    }
+    for (const { store } of allowances) {
+      for (let i = 0; i < extra; i++) await store.increment(key);
+    }
+    next();
   };
 
-  return [
-    rateLimit({ ...common, windowMs: burstWindowMs, limit: burst }),
-    rateLimit({ ...common, windowMs: sustainedWindowMs, limit: sustained }),
-  ];
+  const limiters = allowances.map((allowance) =>
+    rateLimit({
+      ...allowance,
+      keyGenerator,
+      standardHeaders: "draft-8",
+      legacyHeaders: false,
+      message,
+    })
+  );
+  return { limiters, chargeBatch };
 }
 
 /**
