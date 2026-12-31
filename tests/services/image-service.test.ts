@@ -69,6 +69,17 @@ describe("buildVariantUrl", () => {
   });
 });
 
+it("loads with a RESCUEDOGS_IMAGE_URL that is not a URL", async () => {
+  vi.stubEnv("RESCUEDOGS_IMAGE_URL", "images.rescuedogs.me");
+  vi.resetModules();
+  try {
+    await expect(import("../../src/services/image-service.js")).resolves.toBeDefined();
+  } finally {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
+});
+
 describe("fetchDogImage", () => {
   beforeEach(() => {
     vi.clearAllMocks();

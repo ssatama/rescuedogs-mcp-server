@@ -10,7 +10,8 @@ const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 // The API's photo URLs are on our CDN, except that a photo which couldn't be
 // copied there keeps the URL scraped from the rescue's site. That one may point
 // anywhere, a private network included, so it is never requested.
-const IMAGE_ORIGINS = new Set(["https://images.rescuedogs.me", new URL(IMAGE_BASE_URL).origin]);
+const IMAGE_ORIGINS = new Set(["https://images.rescuedogs.me"]);
+if (URL.canParse(IMAGE_BASE_URL)) IMAGE_ORIGINS.add(new URL(IMAGE_BASE_URL).origin);
 
 type ImageMimeType = "image/jpeg" | "image/png" | "image/webp" | "image/gif";
 
