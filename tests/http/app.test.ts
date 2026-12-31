@@ -330,6 +330,36 @@ describe("rate limiting", () => {
     await close(server);
   });
 
+  // Hosted clients share IPs, so this would lock out everyone behind one
+  it("does not spend the allowance on a batch it refuses", async () => {
+    const { server, url } = await listen(
+      createHttpApp({ rateLimit: { burst: 10, burstWindowMs: 60_000 } })
+    );
+    const post = (body: unknown) =>
+      fetch(`${url}/mcp`, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+        body: JSON.stringify(body),
+      });
+    const ping = { jsonrpc: "2.0", id: 1, method: "ping" };
+
+    expect((await post(Array(11).fill(ping))).status).toBe(429);
+    expect((await post(ping)).status).toBe(200);
+    await close(server);
+  });
+
+  it("says that a batch is too large, not that the caller is rate limited", async () => {
+    const { server, url } = await listen(createHttpApp());
+    const res = await fetch(`${url}/mcp`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+      body: JSON.stringify(Array(150).fill({ jsonrpc: "2.0", id: 1, method: "ping" })),
+    });
+    expect(res.status).toBe(400);
+    await expect(res.json()).resolves.toMatchObject({ error: { code: -32600 } });
+    await close(server);
+  });
+
   it("applies the hourly allowance to batches too", async () => {
     const { server, url } = await listen(createHttpApp({ rateLimit: { sustained: 5 } }));
     const res = await fetch(`${url}/mcp`, {
