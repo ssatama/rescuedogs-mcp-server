@@ -241,6 +241,26 @@ describe("ApiClient", () => {
     });
   });
 
+  // fetch refuses such a URL, with an error that quotes the password
+  it("sends credentials in RESCUEDOGS_API_URL as a header", async () => {
+    vi.stubEnv("RESCUEDOGS_API_URL", "https://user:s%40cret@staging.example.com/");
+    vi.resetModules();
+    try {
+      const { apiClient } = await import("../../src/services/api-client.js");
+      mockFetch.mockImplementation(answer([]));
+      await apiClient.searchDogs({});
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+
+    const [url, options] = mockFetch.mock.calls[0]!;
+    expect(String(url)).toMatch(/^https:\/\/staging\.example\.com\/api\/animals\//);
+    expect(options?.headers).toMatchObject({
+      Authorization: `Basic ${Buffer.from("user:s@cret").toString("base64")}`,
+    });
+  });
+
   describe("error handling", () => {
     it("throws 'Not found' for 404 response", async () => {
       const error = failure(404, "Dog not found");

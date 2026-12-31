@@ -333,6 +333,9 @@ docker run -p 3000:3000 rescuedogs-mcp-http
 | `HOST` | Bind address for the HTTP transport | `0.0.0.0` |
 | `OPENAI_APPS_CHALLENGE` | Token served at `/.well-known/openai-apps-challenge` for OpenAI domain verification | unset (route returns 404) |
 
+Behind an HTTP proxy, set `NODE_USE_ENV_PROXY=1` next to `HTTPS_PROXY` (Node 22.21
+or later in the 22 line, or 24 and up). Node ignores the proxy variables without it.
+
 ## Architecture
 
 ```
