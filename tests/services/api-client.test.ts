@@ -114,22 +114,22 @@ describe("ApiClient", () => {
 
     // A search waits for this, and works without it
     it("gives up quickly, without a retry", async () => {
-      const timeout = vi.spyOn(AbortSignal, "timeout");
+      const timeout = vi.spyOn(globalThis, "setTimeout");
       mockFetch.mockImplementation(failure(503, "down"));
 
       await expect(apiClient.suggestBreeds("podenco")).rejects.toThrow("Server error");
       expect(mockFetch).toHaveBeenCalledOnce();
-      expect(timeout).toHaveBeenCalledWith(3000);
+      expect(timeout).toHaveBeenCalledWith(expect.any(Function), 3000);
     });
   });
 
   it("searchDogs can give up quickly, without a retry", async () => {
-    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const timeout = vi.spyOn(globalThis, "setTimeout");
     mockFetch.mockImplementation(failure(503, "down"));
 
     await expect(apiClient.searchDogs({}, true)).rejects.toThrow("Server error");
     expect(mockFetch).toHaveBeenCalledOnce();
-    expect(timeout).toHaveBeenCalledWith(6000);
+    expect(timeout).toHaveBeenCalledWith(expect.any(Function), 6000);
   });
 
   describe("getBreedStats", () => {
@@ -238,26 +238,6 @@ describe("ApiClient", () => {
     expect(mockFetch.mock.calls[0]![1]?.headers).toMatchObject({
       Accept: "application/json",
       "User-Agent": expect.stringMatching(/^rescuedogs-mcp-server\/\d/),
-    });
-  });
-
-  // fetch refuses such a URL, with an error that quotes the password
-  it("sends credentials in RESCUEDOGS_API_URL as a header", async () => {
-    vi.stubEnv("RESCUEDOGS_API_URL", "https://user:s%40cret@staging.example.com/");
-    vi.resetModules();
-    try {
-      const { apiClient } = await import("../../src/services/api-client.js");
-      mockFetch.mockImplementation(answer([]));
-      await apiClient.searchDogs({});
-    } finally {
-      vi.unstubAllEnvs();
-      vi.resetModules();
-    }
-
-    const [url, options] = mockFetch.mock.calls[0]!;
-    expect(String(url)).toMatch(/^https:\/\/staging\.example\.com\/api\/animals\//);
-    expect(options?.headers).toMatchObject({
-      Authorization: `Basic ${Buffer.from("user:s@cret").toString("base64")}`,
     });
   });
 

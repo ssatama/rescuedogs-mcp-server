@@ -1,5 +1,6 @@
 import { IMAGE_BASE_URL, IMAGE_VARIANT_WIDTHS } from "../constants.js";
 import { cacheService } from "./cache-service.js";
+import { get } from "./http.js";
 import type { ImagePreset } from "../types.js";
 
 const IMAGE_TIMEOUT = 5000; // 5 seconds
@@ -55,10 +56,10 @@ export function buildVariantUrl(
 }
 
 async function download(url: string): Promise<{ data: string; mimeType: ImageMimeType }> {
-  const response = await fetch(url, {
+  const response = await get(url, {
     headers: { Accept: "image/webp,image/jpeg,image/png,image/*" },
     redirect: "error",
-    signal: AbortSignal.timeout(IMAGE_TIMEOUT),
+    timeout: IMAGE_TIMEOUT,
   });
   if (!response.ok || !response.body) {
     await response.body?.cancel();

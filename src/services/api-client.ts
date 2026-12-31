@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import { API_BASE_URL, MAX_BREED_SUGGESTIONS, RETRY_DELAY_MS } from "../constants.js";
+import { get } from "./http.js";
 
 const require = createRequire(import.meta.url);
 const { version } = require("../../package.json") as { version: string };
@@ -57,20 +58,12 @@ class ApiClient {
   }
 
   private async send<T>(path: string, timeout: number): Promise<T> {
-    const url = new URL(API_BASE_URL.replace(/\/+$/, "") + path);
-    const headers: Record<string, string> = {
-      Accept: "application/json",
-      "User-Agent": `rescuedogs-mcp-server/${version}`,
-    };
-    // fetch refuses a URL with credentials, and its error quotes them
-    if (url.username || url.password) {
-      const credentials = decodeURIComponent(`${url.username}:${url.password}`);
-      headers.Authorization = `Basic ${Buffer.from(credentials).toString("base64")}`;
-      url.username = url.password = "";
-    }
-    const response = await fetch(url, {
-      headers,
-      signal: AbortSignal.timeout(timeout),
+    const response = await get(API_BASE_URL.replace(/\/+$/, "") + path, {
+      headers: {
+        Accept: "application/json",
+        "User-Agent": `rescuedogs-mcp-server/${version}`,
+      },
+      timeout,
     });
     if (!response.ok) {
       // A proxy in front of the API may answer in HTML
