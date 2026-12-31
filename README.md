@@ -289,7 +289,8 @@ SSE is not implemented - it is deprecated in the MCP SDK, and the current spec
 revision defines only stdio and streamable HTTP.
 
 The public endpoint is rate limited per IP, 120 requests/minute and
-3,000 requests/hour. `/health` is exempt.
+3,000 requests/hour. Each message of a JSON-RPC batch counts as a request.
+`/health` is exempt.
 
 Those ceilings are deliberately generous. Hosted MCP clients egress from small
 shared IP pools, so a per-IP bucket is shared by everyone behind that client;
