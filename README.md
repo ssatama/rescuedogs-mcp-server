@@ -380,9 +380,6 @@ npm install
 # Run tests
 npm test
 
-# Run tests with coverage
-npm run test:coverage
-
 # Contract tests against the live API (excluded from `npm test`)
 npm run test:contract
 
@@ -398,9 +395,6 @@ npm run lint
 # Lint with auto-fix
 npm run lint:fix
 
-# Report unused exports, files and dependencies
-npm run lint:dead
-
 # Check markdown links and cross-file heading anchors
 npm run lint:links
 
@@ -411,9 +405,8 @@ npm run build
 npm run dev
 ```
 
-CI runs `lint`, `typecheck`, `typecheck:tests`, `lint:dead`, `lint:links`, `test`
-and `build` on
-every pull request. `test:contract` runs on a schedule instead, so an upstream API
+CI runs `lint`, `typecheck`, `typecheck:tests`, `lint:links`, `test` and `build`
+on every pull request. `test:contract` runs on a schedule instead, so an upstream API
 outage cannot block an unrelated PR.
 
 ## Changelog
