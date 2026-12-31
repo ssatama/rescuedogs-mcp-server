@@ -322,7 +322,10 @@ describe("rate limiting", () => {
     const batch = (size: number) =>
       Array.from({ length: size }, (_, id) => ({ jsonrpc: "2.0", id, method: "ping" }));
 
-    expect((await post(batch(6))).status).toBe(200);
+    const accepted = await post(batch(6));
+    expect(accepted.status).toBe(200);
+    // Written before the batch was counted, so it would promise too much
+    expect(accepted.headers.has("ratelimit")).toBe(false);
     const refused = await post(batch(6));
     expect(refused.status).toBe(429);
     expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);

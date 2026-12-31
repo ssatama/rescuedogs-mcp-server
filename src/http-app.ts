@@ -208,6 +208,8 @@ function buildLimiters(config: RateLimitOptions | false | undefined) {
       return;
     }
     const extra = size - 1;
+    // The limiters wrote it before the batch was counted, so it is too high
+    if (extra > 0) res.removeHeader("RateLimit");
     const key = keyGenerator(req);
     for (const { limit, windowMs, store } of allowances) {
       const { totalHits = 0, resetTime } = (await store.get(key)) ?? {};
