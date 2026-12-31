@@ -10,20 +10,11 @@ updates:
     cooldown:
       default-days: 7
     groups:
-      production-dependencies:
-        dependency-type: production
-      development-dependencies:
-        dependency-type: development
+      npm:
+        patterns: ["*"]
     ignore:
-      # typescript-eslint pins peer ranges for eslint and typescript; major
-      # bumps of either land in the grouped PR and break `npm ci` with ERESOLVE
-      # (TypeScript 7: #62, #65, #75). Lift these once typescript-eslint's
-      # peerDependencies admit the new major.
-      - dependency-name: "eslint"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@eslint/js"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "typescript"
+      # The types of the oldest Node version in package.json's engines
+      - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "deps"
