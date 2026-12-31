@@ -11,9 +11,9 @@ function decode(text: string): string {
 
 interface GetOptions {
   headers: Record<string, string>;
-  /** How long the server may take to answer. */
+  /** How long the server may stay silent, before the answer or in the middle of it. */
   timeout: number;
-  /** How long the body may take after that. A slow link needs more time for it. */
+  /** How long the whole body may take. */
   bodyTimeout?: number;
   redirect?: "error";
 }
@@ -33,12 +33,29 @@ export async function get(
 
   const controller = new AbortController();
   const giveUp = () => controller.abort(new DOMException("Timed out", "TimeoutError"));
-  const timer = setTimeout(giveUp, timeout);
+  const silence = setTimeout(giveUp, timeout);
+  let response: Response;
   try {
-    return await fetch(url.href, { headers, redirect, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-    // Has no effect once the body is read, and doesn't keep the process running
-    setTimeout(giveUp, bodyTimeout).unref();
+    response = await fetch(url.href, { headers, redirect, signal: controller.signal });
+  } catch (error) {
+    clearTimeout(silence);
+    throw error;
   }
+  if (!response.body) {
+    clearTimeout(silence);
+    return response;
+  }
+
+  // Neither timer keeps the process running, or has an effect once the body is read
+  silence.refresh().unref();
+  setTimeout(giveUp, bodyTimeout).unref();
+  const body = response.body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, stream) {
+        silence.refresh();
+        stream.enqueue(chunk);
+      },
+    })
+  );
+  return new Response(body, response);
 }

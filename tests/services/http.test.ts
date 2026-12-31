@@ -33,18 +33,33 @@ describe("get", () => {
     });
   });
 
-  it("lets the body take longer than the answer may", async () => {
+  it("waits for a slow body for as long as it keeps coming", async () => {
     const host = await serve((_req, res) => {
-      res.write("slow ");
-      setTimeout(() => res.end("link"), 300);
+      let sent = 0;
+      const timer = setInterval(() => {
+        res.write("x");
+        if (++sent === 8) {
+          clearInterval(timer);
+          res.end();
+        }
+      }, 50);
     });
-    const response = await get(`http://${host}/`, { timeout: 100, headers: {} });
-    expect(await response.text()).toBe("slow link");
+    const response = await get(`http://${host}/`, { timeout: 200, headers: {} });
+    expect(await response.text()).toBe("xxxxxxxx");
   });
 
-  it("gives up on a body that never ends", async () => {
-    const host = await serve((_req, res) => void res.write("forever"));
-    const response = await get(`http://${host}/`, { timeout: 100, bodyTimeout: 50, headers: {} });
+  it("gives up on a body that stalls", async () => {
+    const host = await serve((_req, res) => void res.write("stalled"));
+    const response = await get(`http://${host}/`, { timeout: 100, headers: {} });
     await expect(response.text()).rejects.toMatchObject({ name: "TimeoutError" });
-  });
+  }, 2000);
+
+  it("gives up on a body that never ends", async () => {
+    const host = await serve((_req, res) => {
+      const timer = setInterval(() => res.write("x"), 20);
+      res.on("close", () => clearInterval(timer));
+    });
+    const response = await get(`http://${host}/`, { timeout: 200, bodyTimeout: 400, headers: {} });
+    await expect(response.text()).rejects.toMatchObject({ name: "TimeoutError" });
+  }, 2000);
 });
