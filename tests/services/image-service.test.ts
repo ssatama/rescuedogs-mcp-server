@@ -49,17 +49,23 @@ describe("buildVariantUrl", () => {
     ).toBe("https://images.rescuedogs.me/dogs/buddy_w320.webp");
   });
 
-  it("returns original URL for non-CDN images", () => {
-    const externalUrl = "https://external-site.com/images/dog.jpg";
-    expect(buildVariantUrl(externalUrl, "thumbnail")).toBe(externalUrl);
+  it.each([
+    "https://external-site.com/images/dog.jpg",
+    "https://images.rescuedogs.me.evil.example/dog.jpg",
+    "https://evil.example/images.rescuedogs.me/dog.jpg",
+    "http://images.rescuedogs.me/dog.jpg",
+    "https://images.rescuedogs.me:8443/dog.jpg",
+    "http://browserless.railway.internal:3000/json",
+  ])("returns null for %s, which is not our image host", (url) => {
+    expect(buildVariantUrl(url, "thumbnail")).toBeNull();
   });
 
   it("returns null for empty string", () => {
     expect(buildVariantUrl("", "thumbnail")).toBeNull();
   });
 
-  it("returns original URL for invalid URL format", () => {
-    expect(buildVariantUrl("not-a-url", "thumbnail")).toBe("not-a-url");
+  it("returns null for invalid URL format", () => {
+    expect(buildVariantUrl("not-a-url", "thumbnail")).toBeNull();
   });
 });
 
@@ -120,6 +126,24 @@ describe("fetchDogImage", () => {
 
     expect(result).toEqual({ type: "image", data: fakeBuffer.toString("base64"), mimeType: "image/jpeg" });
     expect(mockedAxios.get.mock.calls[1]?.[0]).toBe("https://images.rescuedogs.me/dogs/buddy.jpg");
+  });
+
+  // The URL is scraped from a rescue's site, so it may point anywhere
+  it("never requests an image from another host", async () => {
+    mockedCache.getImage.mockReturnValue(undefined);
+    expect(await fetchDogImage("https://external-site.com/dog.jpg")).toBeNull();
+    expect(mockedAxios.get).not.toHaveBeenCalled();
+  });
+
+  it("follows no redirects and limits the size", async () => {
+    mockedCache.getImage.mockReturnValue(undefined);
+    mockedAxios.get.mockRejectedValue(new Error("refused"));
+    await fetchDogImage("https://images.rescuedogs.me/dogs/buddy.jpg");
+
+    expect(mockedAxios.get).toHaveBeenCalledTimes(2);
+    for (const [, options] of mockedAxios.get.mock.calls) {
+      expect(options).toMatchObject({ maxRedirects: 0, maxContentLength: 5 * 1024 * 1024 });
+    }
   });
 
   it("returns null when axios throws", async () => {
